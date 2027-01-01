@@ -134,52 +134,82 @@ flowchart LR
 
 <a id="quickstart"></a>
 
-## ⚡ 快速集成
+## ⚡ 快速安装
 
-> [!TIP]
-> 前置拦截以**可集成片段包**交付，不重写原插件。脚本自动备份被修改的 4 个文件并执行幂等数据库迁移，支持一键回滚。
+**环境要求**：宝塔面板 Linux 服务器、Python 3.7+（内核建议 ≥ 5.7 且开启 `CONFIG_BPF_LSM=y` 以使用 eBPF 前置拦截）。
 
-**环境要求**：Linux（内核建议 ≥ 5.7 且开启 `CONFIG_BPF_LSM=y`）、Python 3.7+、宝塔面板插件目录权限。
+### 方式一：一行命令远程一键安装（推荐）
+
+在服务器上以 root 权限直接执行：
 
 ```bash
-# 1️⃣ 克隆仓库
-git clone https://github.com/ikkjz/tamper-guard.git
-cd tamper-guard
-
-# 2️⃣ 预检（只检查兼容性，不写入任何文件）
-python3 prehook_upgrade/apply_upgrade.py --target /www/server/panel/plugin/tamper_guard --dry-run
-
-# 3️⃣ 正式集成（自动备份到 tamper_guard_prehook_backup_<时间戳>/）
-python3 prehook_upgrade/apply_upgrade.py --target /www/server/panel/plugin/tamper_guard
-
-# 4️⃣ 在目标 Linux 编译 BPF 字节码与 loader
-#    依赖：clang / llvm / libbpf-devel / bpftool（内核需导出 /sys/kernel/btf/vmlinux）
-bash prehook_upgrade/ebpf/build.sh
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash
 ```
 
-集成完成后，进入宝塔面板 → **防篡改 → 前置拦截模式**，顶部状态条会显示当前生效后端（`eBPF BPF LSM` / `AppArmor` / `已回退事后恢复`）及原因。
+这一条命令会自动完成：
+
+1. 检测宝塔面板路径与 Python 解释器，下载源码包；**未装插件则全新安装，已装则自动备份并增量升级**（不覆盖数据目录的基线、数据库与 `config.json`）。
+2. 集成前置拦截补丁与数据库迁移（若之前已打过补丁则自动识别，只刷新文件，不重复打 diff）。
+3. 通过 `apt-get` / `dnf` / `yum` 安装缺失的 eBPF 编译依赖并编译 `tg_prehook.bpf.o` 与 loader，**再跑 `loader check` 内核真加载自检**。
+4. 正确执行 `self-seal` 自检封存（在补丁之后封存，避免误报篡改），启动或重启 `tamper_guard` 守护进程。
+5. 编译或内核挂载自检失败时**不会中断安装**——自动降级到 AppArmor 或原事后恢复模式，并在面板横幅提示原因。
+
+**常用参数与回滚**（管道执行时用 `sudo bash -s -- <参数>` 传递）：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--prehook-only` | 只给服务器上已有的防篡改插件打前置拦截补丁，不动其它文件 |
+| `--rollback-prehook` | **一键回滚**最近一次前置补丁（自动恢复 4 个原文件、重新自检封存并重启守护） |
+| `--no-ebpf` / `--no-deps` | 跳过 eBPF 编译 / 不自动安装编译依赖（快速安装，稍后可补编译） |
+| `--no-pip` | 不安装 yara/blake3/psutil 等可选加速库（纯标准库运行） |
+| `--panel-dir <路径>` / `--data-dir <路径>` | 自定义宝塔根目录或数据目录（默认 `/www/server/panel` 与 `/www/server/tamper_guard`） |
+| `--restart-panel` | 安装完成后自动重启宝塔面板刷新菜单缓存（否则浏览器 Ctrl+F5 即可） |
+| `--dry-run` | 只做环境与补丁预检，不修改任何文件 |
+
+```bash
+# 示例：先预检，再仅打前置补丁，完成后一键回滚
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash -s -- --prehook-only
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash -s -- --rollback-prehook
+```
+
+### 方式二：克隆仓库后本地一键安装
+
+```bash
+git clone https://github.com/ikkjz/tamper-guard.git
+cd tamper-guard
+sudo bash install.sh
+```
+
+安装完成后进入宝塔面板 → **服务器防篡改 → 前置拦截模式**，顶部状态条会显示当前生效后端（`eBPF BPF LSM` / `AppArmor` / `已回退事后恢复`）及原因。
 
 <details>
-<summary><b>🔧 展开查看：方式 B 手工 git apply 集成 / 回滚命令 / 离线验证</b></summary>
+<summary><b>🔧 展开查看：方式三 apply_upgrade.py 分步集成 / git apply / 离线验证</b></summary>
 
 <br>
 
-**手工应用 4 个最小补丁**（每个补丁仅数行上下文改动）：
-
 ```bash
-cd /www/server/panel/plugin/tamper_guard
-git apply /path/to/prehook_upgrade/patches/tg_core.py.diff
-git apply /path/to/prehook_upgrade/patches/tamper_guard_main.py.diff
-git apply /path/to/prehook_upgrade/patches/tamper_daemon.py.diff
-git apply /path/to/prehook_upgrade/patches/index.html.diff
+git clone https://github.com/ikkjz/tamper-guard.git
+cd tamper-guard
 
-# 复制片段目录（按 README 手工集成章节映射到插件目录）
-cp -r /path/to/prehook_upgrade/api/panel_api_snippet.py ./prehook_panel_api.py
+# 1. 预检（不写入文件）
+python3 prehook_upgrade/apply_upgrade.py --target /www/server/panel/plugin/tamper_guard --dry-run
+
+# 2. 正式集成（自动备份到 tamper_guard_prehook_backup_<时间戳>/，可选 --build-ebpf）
+python3 prehook_upgrade/apply_upgrade.py --target /www/server/panel/plugin/tamper_guard
+
+# 3. 重新封存自检清单并重启守护（关键：补丁修改了清单内的核心文件）
+TG_DATA_DIR=/www/server/tamper_guard python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py self-seal
+systemctl restart tamper_guard
 ```
 
-**一键回滚**（恢复原文件并反向清理安装时写入的增量内容）：
+**回滚**：
 
 ```bash
+# 使用根目录脚本自动找最近备份回滚（最简单）：
+sudo bash install.sh --rollback-prehook
+
+# 或指定备份目录：
 python3 prehook_upgrade/apply_upgrade.py \
   --rollback /www/server/panel/plugin/tamper_guard_prehook_backup_<时间戳> \
   --target /www/server/panel/plugin/tamper_guard
@@ -221,6 +251,7 @@ python3 prehook_upgrade/tests/check_c_syntax.py
 
 ```text
 tamper-guard/
+├── install.sh                    # 🆕 一键安装入口（远程 curl | bash / 增量升级 / 一键回滚）
 ├── tamper_guard/                 # 原防篡改插件 v1.4.0 完整源码
 │   ├── tg_core.py                # 核心逻辑：基线 / 监听 / 恢复 / 审计链 / YARA
 │   ├── tamper_daemon.py          # 常驻守护进程
@@ -259,6 +290,7 @@ python3 -m pytest tamper_guard/tests prehook_upgrade/tests
 - [x] 前置拦截模式：eBPF BPF LSM 9 钩子 + AppArmor 次选 + 自动检测回退
 - [x] 目录独立规则 / 9 类动作 / 后缀过滤 / 5 类通配符白名单 / 单调时钟临时放行
 - [x] 面板新页面（看板、白名单、放行、日志导出、模拟攻击测试）与一键集成脚本
+- [x] 一键安装脚本 `install.sh`（远程 curl 安装 / 增量升级 / 一键回滚 / eBPF 自动编译自检）
 - [ ] 多发行版内核 CI 编译矩阵（Ubuntu / Debian / CentOS Stream）
 - [ ] 真机压测基准报告（BPF LSM 对高并发 I/O 的性能开销）
 
