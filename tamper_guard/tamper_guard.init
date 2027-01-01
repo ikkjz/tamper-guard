@@ -1,0 +1,91 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          tamper_guard
+# Required-Start:    $local_fs $network
+# Required-Stop:     $local_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: tamper_guard file integrity daemon
+### END INIT INFO
+
+PY="@PYTHON@"
+PLUGIN="@PLUGIN@"
+DATA="@DATA@"
+DAEMON="$PLUGIN/tg_ctl.py"
+PIDFILE="$DATA/run/daemon.pid"
+LOGFILE="$DATA/logs/service.log"
+
+is_running() {
+    [ -f "$PIDFILE" ] || return 1
+    pid=$(cat "$PIDFILE" 2>/dev/null)
+    [ -n "$pid" ] || return 1
+    kill -0 "$pid" 2>/dev/null
+}
+
+start() {
+    if is_running; then
+        echo "tamper_guard already running (pid $(cat "$PIDFILE"))"
+        return 0
+    fi
+    mkdir -p "$DATA/logs" "$DATA/run"
+    TG_DATA_DIR="$DATA" nohup "$PY" "$DAEMON" daemon >> "$LOGFILE" 2>&1 &
+    sleep 1
+    if is_running; then
+        echo "tamper_guard started"
+        return 0
+    fi
+    echo "tamper_guard failed to start, see $LOGFILE and $DATA/logs/daemon.log"
+    return 1
+}
+
+stop() {
+    if ! is_running; then
+        echo "tamper_guard not running"
+        rm -f "$PIDFILE"
+        return 0
+    fi
+    pid=$(cat "$PIDFILE")
+    kill "$pid" 2>/dev/null
+    i=0
+    while [ $i -lt 25 ] && kill -0 "$pid" 2>/dev/null; do
+        sleep 0.2
+        i=$((i + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill -9 "$pid" 2>/dev/null
+    fi
+    rm -f "$PIDFILE"
+    echo "tamper_guard stopped"
+    return 0
+}
+
+status() {
+    if is_running; then
+        echo "tamper_guard running (pid $(cat "$PIDFILE"))"
+        return 0
+    fi
+    echo "tamper_guard stopped"
+    return 3
+}
+
+case "$1" in
+    start)
+        start
+        ;;
+    stop)
+        stop
+        ;;
+    restart|reload)
+        stop
+        sleep 0.3
+        start
+        ;;
+    status)
+        status
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 2
+        ;;
+esac
+exit $?

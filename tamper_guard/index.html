@@ -1,0 +1,75 @@
+<style>
+    .tg-wrap { font-size: 13px; color: #1f2937; }
+    .tg-wrap * { box-sizing: border-box; }
+    .tg-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .tg-btn { display: inline-block; padding: 5px 12px; border: 1px solid #d0d7de; border-radius: 3px; background: #fff; color: #1f2937; cursor: pointer; font-size: 12px; line-height: 18px; }
+    .tg-btn:hover { border-color: #20a53a; color: #20a53a; }
+    .tg-btn-primary { background: #20a53a; border-color: #20a53a; color: #fff; }
+    .tg-btn-primary:hover { background: #1b8f32; border-color: #1b8f32; color: #fff; }
+    .tg-btn-danger { color: #dc2626; border-color: #fca5a5; }
+    .tg-btn-danger:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .tg-btn-success { background: #20a53a; border-color: #20a53a; color: #fff; }
+    .tg-btn-success:hover { color: #fff; background: #1b8f32; }
+    .tg-btn-sm { padding: 2px 8px; font-size: 12px; }
+    .tg-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .tg-cards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .tg-card { flex: 1 1 160px; min-width: 160px; border: 1px solid #e5e7eb; border-radius: 4px; padding: 11px 13px; background: #fff; }
+    .tg-card .t { font-size: 12px; color: #6b7280; }
+    .tg-card .v { font-size: 20px; font-weight: 600; margin: 4px 0; color: #111827; word-break: break-all; }
+    .tg-card .v.ok { color: #16a34a; }
+    .tg-card .v.bad { color: #dc2626; }
+    .tg-card .v.warn { color: #d97706; }
+    .tg-card .s { font-size: 12px; color: #9ca3af; word-break: break-all; line-height: 17px; }
+    .tg-table { width: 100%; border-collapse: collapse; background: #fff; table-layout: fixed; }
+    .tg-table th, .tg-table td { border: 1px solid #e5e7eb; padding: 7px 9px; text-align: left; vertical-align: top; font-size: 12px; line-height: 18px; word-break: break-all; }
+    .tg-table th { background: #f7f8fa; color: #4b5563; font-weight: 600; }
+    .tg-table tr:hover td { background: #fafcfb; }
+    .tg-empty { padding: 24px; text-align: center; color: #9ca3af; border: 1px dashed #d1d5db; border-radius: 4px; background: #fafafa; }
+    .tg-tag { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 11px; line-height: 17px; white-space: nowrap; }
+    .tg-tag-red { background: #fde8e8; color: #c81e1e; }
+    .tg-tag-orange { background: #fef3c7; color: #b45309; }
+    .tg-tag-green { background: #def7ec; color: #046c4e; }
+    .tg-tag-gray { background: #e5e7eb; color: #4b5563; }
+    .tg-tag-blue { background: #e0f2fe; color: #0369a1; }
+    .tg-pager { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .tg-pager .info { color: #6b7280; font-size: 12px; }
+    .tg-form-row { display: flex; align-items: flex-start; margin-bottom: 11px; }
+    .tg-form-row > label { width: 190px; color: #4b5563; font-size: 12px; flex: none; line-height: 28px; }
+    .tg-form-row .ctrl { flex: 1; max-width: 580px; line-height: 28px; }
+    .tg-input { padding: 4px 8px; border: 1px solid #d0d7de; border-radius: 3px; font-size: 12px; width: 100%; line-height: 18px; color: #1f2937; background: #fff; }
+    .tg-input-sm { width: auto; min-width: 240px; }
+    .tg-hint { color: #9ca3af; font-size: 12px; margin-left: 6px; line-height: 18px; }
+    .tg-sec { margin-bottom: 20px; }
+    .tg-sec-title { font-size: 13px; font-weight: 600; margin-bottom: 9px; color: #111827; padding-left: 8px; border-left: 3px solid #20a53a; line-height: 16px; }
+    .tg-taskbar { display: none; margin-bottom: 10px; padding: 8px 12px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 4px; color: #0369a1; font-size: 12px; }
+    .tg-taskbar.err { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+    .tg-log { background: #0b1220; color: #cbd5e1; font-family: Consolas, Menlo, monospace; font-size: 12px; padding: 10px; border-radius: 4px; max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; line-height: 18px; }
+    .tg-muted { color: #9ca3af; font-size: 12px; }
+    .tg-filter-tabs { display: inline-flex; border: 1px solid #d0d7de; border-radius: 3px; overflow: hidden; }
+    .tg-filter-tabs span { padding: 4px 12px; cursor: pointer; background: #fff; font-size: 12px; line-height: 18px; }
+    .tg-filter-tabs span.on { background: #20a53a; color: #fff; }
+</style>
+<div class="bt-form">
+    <div class="bt-w-main">
+        <div class="bt-w-menu">
+            <p class="bgw" data-tab="overview" onclick="tg.tab('overview')">概览</p>
+            <p data-tab="alerts" onclick="tg.tab('alerts')">告警记录</p>
+            <p data-tab="audit" onclick="tg.tab('audit')">安全审计</p>
+            <p data-tab="baseline" onclick="tg.tab('baseline')">基线管理</p>
+            <p data-tab="dirs" onclick="tg.tab('dirs')">保护目录与白名单</p>
+            <p data-tab="locks" onclick="tg.tab('locks')">文件锁</p>
+            <p data-tab="shell" onclick="tg.tab('shell')">Webshell 查杀</p>
+            <p data-tab="defend" onclick="tg.tab('defend')">预拦截与请求检测</p>
+            <p data-tab="learn" onclick="tg.tab('learn')">学习模式与放行</p>
+            <p data-tab="quarantine" onclick="tg.tab('quarantine')">隔离区</p>
+            <p data-tab="settings" onclick="tg.tab('settings')">设置</p>
+        </div>
+        <div class="bt-w-con pd15">
+            <div class="tg-wrap">
+                <div id="tg_taskbar" class="tg-taskbar"></div>
+                <div id="tg_body" class="plugin_body"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript" src="/tamper_guard/static/js/main.js"></script>

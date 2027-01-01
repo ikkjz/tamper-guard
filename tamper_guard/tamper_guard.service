@@ -1,0 +1,18 @@
+[Unit]
+Description=tamper_guard file integrity daemon (Baota plugin)
+After=network.target local-fs.target
+ConditionPathExists=@PLUGIN@/tg_ctl.py
+
+[Service]
+Type=simple
+User=root
+Environment=TG_DATA_DIR=@DATA@
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@PYTHON@ @PLUGIN@/tg_ctl.py daemon
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

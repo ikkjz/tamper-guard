@@ -1,0 +1,41 @@
+--- a/tamper_daemon.py
++++ b/tamper_daemon.py
+@@ -923,6 +923,17 @@
+             self._log_thread.start()
+             self._digest_thread = threading.Thread(target=self._digest_loop, name='tg-digest', daemon=True)
+             self._digest_thread.start()
++            # [prehook] 前置拦截守护监管（环境自检、钩子下发与崩溃自动回退）
++            self.prehook_sup = None
++            try:
++                _ph_be = os.path.join(core.PLUGIN_DIR, 'prehook_kit', 'backend')
++                if os.path.isdir(_ph_be) and _ph_be not in sys.path:
++                    sys.path.insert(0, _ph_be)
++                import daemon_bridge
++                self.prehook_sup = daemon_bridge.PrehookSupervisor(core, logger=self.log)
++                self.prehook_sup.start()
++            except Exception:
++                self.log.exception('prehook supervisor init failed')
+             self.log.info('defend: enabled=%s rules=%d fan=%s', self.defend_enabled, len(self.defend_rules),
+                           'fanotify' if self.fan is not None else 'inotify(%s)' % self.fan_reason)
+             while self.running:
+@@ -953,6 +964,8 @@
+                 if now - self.last_reload_check >= 2.0:
+                     self.last_reload_check = now
+                     self.check_reload()
++                if self.prehook_sup is not None:
++                    self.prehook_sup.tick()
+                 if self.scan_requested:
+                     self.scan_requested = False
+                     self.run_scheduled_scan('config-change')
+@@ -967,6 +980,11 @@
+ 
+     def cleanup(self):
+         self.running = False
++        try:
++            if getattr(self, 'prehook_sup', None) is not None:
++                self.prehook_sup.shutdown()
++        except Exception:
++            pass
+         self.log.info('daemon stopping pid=%d denied_total=%d', os.getpid(), self.fan_denied)
+         if self._rv_thread is not None:
+             try:

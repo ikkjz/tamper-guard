@@ -1,0 +1,8 @@
+# tamper_guard 可选增强依赖（运行期）
+# 任一依赖缺失或安装失败，插件都会自动降级回标准库实现，不影响主链路。
+# 建议由 install.sh 自动安装到 <TG_DATA_DIR>/pylib（不污染宝塔 Python 环境）。
+yara-python>=4.2
+blake3>=0.4
+xxhash>=3.0
+psutil>=5.9
+orjson>=3.9

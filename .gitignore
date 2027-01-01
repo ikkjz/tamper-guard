@@ -1,0 +1,27 @@
+# Python caches & test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Build artifacts & historical bundles (distributed via GitHub Releases)
+dist/
+*.zip
+
+# Runtime / local state (never commit server data)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.log
+config.json
+baseline.json
+.workbuddy/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+_gh_*

@@ -1,0 +1,9 @@
+{
+  "title": "服务器防篡改",
+  "name": "tamper_guard",
+  "ps": "核心文件完整性监控与自动恢复：SHA256 基线、inotify 实时监听、篡改/删除自动还原、chattr +i 文件锁、Webshell 双引擎查杀（正则 + YARA）与隔离、Webhook 告警；HMAC 审计链与锚点、滚动全量校验、签名归档段、锚点外送与密钥外置、配置签名、插件自检封存、守护进程心跳与双路看门狗自愈；fanotify 预拦截（open/exec 事前拒绝）与进程溯源（pid/uid/exe/cmdline）、Webshell 规则外置热更新与签名、访问日志请求侧检测、白名单学习模式与临时放行窗口、告警聚合与摘要；v1.4 可选增强引擎（yara-python/blake3/xxhash/psutil/orjson，缺失自动降级）与系统资源监控",
+  "versions": "1.4.0",
+  "checks": "/www/server/panel/plugin/tamper_guard",
+  "author": "tamper_guard",
+  "home": "https://www.bt.cn"
+}

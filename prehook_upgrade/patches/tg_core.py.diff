@@ -1,0 +1,18 @@
+--- a/tg_core.py
++++ b/tg_core.py
+@@ -1283,6 +1283,15 @@
+     con = get_db()
+     con.executescript(SCHEMA)
+     con.commit()
++    # [prehook] 前置拦截增量迁移（只新增表/字段，失败不阻断原库初始化）
++    try:
++        _ph_db = os.path.join(PLUGIN_DIR, 'prehook_kit', 'db')
++        if os.path.isdir(_ph_db) and _ph_db not in sys.path:
++            sys.path.insert(0, _ph_db)
++        import migrate as prehook_migrate
++        prehook_migrate.migrate_db(con)
++    except Exception:
++        pass
+     con.close()
+ 
+ 

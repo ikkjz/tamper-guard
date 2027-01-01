@@ -1,0 +1,205 @@
+{
+  "version": "builtin",
+  "updated": "2027-01-01 19:34:48",
+  "note": "内置默认规则",
+  "rules": [
+    {
+      "name": "eval_request",
+      "pattern": "\\beval\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE|SERVER)\\b",
+      "weight": 8,
+      "flags": "is"
+    },
+    {
+      "name": "eval_decode_chain",
+      "pattern": "\\beval\\s*\\(\\s*(?:base64_decode|gzinflate|gzuncompress|gzdecode|str_rot13|convert_uudecode|hex2bin|strrev|urldecode|rawurldecode|stripslashes|pack)\\s*\\(",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "assert_request",
+      "pattern": "\\bassert\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 8,
+      "flags": "is"
+    },
+    {
+      "name": "assert_decode",
+      "pattern": "\\bassert\\s*\\(\\s*(?:base64_decode|gzinflate|gzuncompress|str_rot13|convert_uudecode)\\s*\\(",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "create_function",
+      "pattern": "\\bcreate_function\\s*\\(",
+      "weight": 4,
+      "flags": "is"
+    },
+    {
+      "name": "preg_replace_e",
+      "pattern": "\\bpreg_replace\\s*\\(\\s*[\\'\"].{0,200}/[a-z]*e[a-z]*[\\'\"]\\s*,",
+      "weight": 8,
+      "flags": "is"
+    },
+    {
+      "name": "call_user_func_request",
+      "pattern": "\\bcall_user_func(?:_array)?\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 8,
+      "flags": "is"
+    },
+    {
+      "name": "var_func_request",
+      "pattern": "\\$[a-zA-Z_]\\w*\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE)\\b",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "post_to_script",
+      "pattern": "\\$_(?:POST|GET|REQUEST|COOKIE)\\s*\\[[^\\]]{1,60}\\]\\s*\\(",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "include_request",
+      "pattern": "\\b(?:include|require)(?:_once)?\\s*\\(?\\s*\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "remote_file_include",
+      "pattern": "\\b(?:include|require)(?:_once)?\\s*\\(?\\s*[\\'\"](?:https?|ftp|php://input|data://|php://filter)",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "file_put_contents_request",
+      "pattern": "\\bfile_put_contents\\s*\\([^;]{0,160}\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "fwrite_request",
+      "pattern": "\\bfwrite\\s*\\([^;]{0,160}\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 5,
+      "flags": "is"
+    },
+    {
+      "name": "exec_decode",
+      "pattern": "\\b(?:system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec)\\s*\\(\\s*(?:@\\s*)?(?:base64_decode|gzinflate|gzuncompress|str_rot13|convert_uudecode|hex2bin)\\s*\\(",
+      "weight": 8,
+      "flags": "is"
+    },
+    {
+      "name": "exec_request",
+      "pattern": "\\b(?:system|shell_exec|passthru|exec)\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE)",
+      "weight": 9,
+      "flags": "is"
+    },
+    {
+      "name": "backtick_request",
+      "pattern": "`[^`]{0,200}\\$_(?:POST|GET|REQUEST|COOKIE)[^`]{0,200}`",
+      "weight": 7,
+      "flags": "is"
+    },
+    {
+      "name": "globals_eval",
+      "pattern": "\\$GLOBALS\\s*\\[[^\\]]+\\][^;]{0,80}eval\\s*\\(",
+      "weight": 6,
+      "flags": "is"
+    },
+    {
+      "name": "base64_eval",
+      "pattern": "base64_decode\\s*\\([^)]{0,200}\\)[^;]{0,120}\\beval\\s*\\(",
+      "weight": 6,
+      "flags": "is"
+    },
+    {
+      "name": "move_uploaded",
+      "pattern": "\\bmove_uploaded_file\\s*\\(\\s*\\$_(?:FILES|POST|GET)",
+      "weight": 4,
+      "flags": "is"
+    },
+    {
+      "name": "long_hex_assign",
+      "pattern": "\\$[a-zA-Z_]\\w*\\s*=\\s*[\\'\"][A-Za-z0-9+/=]{120,}[\\'\"]",
+      "weight": 3,
+      "flags": "is"
+    },
+    {
+      "name": "long_comment_blob",
+      "pattern": "/\\*[A-Za-z0-9+/=\\s]{300,}\\*/",
+      "weight": 3,
+      "flags": "is"
+    },
+    {
+      "name": "chr_chain",
+      "pattern": "(?:chr\\s*\\(\\s*\\d+\\s*\\)\\s*\\.\\s*){8,}",
+      "weight": 4,
+      "flags": "is"
+    },
+    {
+      "name": "gzinflate",
+      "pattern": "\\bgzinflate\\s*\\(",
+      "weight": 2,
+      "flags": "is"
+    },
+    {
+      "name": "str_rot13",
+      "pattern": "\\bstr_rot13\\s*\\(",
+      "weight": 2,
+      "flags": "is"
+    },
+    {
+      "name": "convert_uudecode",
+      "pattern": "\\bconvert_uudecode\\s*\\(",
+      "weight": 3,
+      "flags": "is"
+    },
+    {
+      "name": "hex2bin",
+      "pattern": "\\bhex2bin\\s*\\(",
+      "weight": 2,
+      "flags": "is"
+    },
+    {
+      "name": "php_input",
+      "pattern": "php://input",
+      "weight": 3,
+      "flags": "is"
+    },
+    {
+      "name": "jsp_runtime_exec",
+      "pattern": "Runtime\\.getRuntime\\(\\)\\.exec\\s*\\(\\s*request\\.getParameter",
+      "weight": 9,
+      "flags": "is"
+    },
+    {
+      "name": "jsp_defineclass",
+      "pattern": "\\bdefineClass\\s*\\(",
+      "weight": 4,
+      "flags": "is"
+    },
+    {
+      "name": "jsp_classloader",
+      "pattern": "new\\s+ClassLoader|ClassLoader\\.getSystemClassLoader",
+      "weight": 3,
+      "flags": "is"
+    },
+    {
+      "name": "asp_eval_request",
+      "pattern": "\\beval\\s*\\(\\s*request\\s*\\(",
+      "weight": 9,
+      "flags": "is"
+    },
+    {
+      "name": "asp_execute_request",
+      "pattern": "\\bExecute\\s*\\(\\s*request\\s*\\(",
+      "weight": 9,
+      "flags": "is"
+    },
+    {
+      "name": "asp_execute",
+      "pattern": "\\bExecute(?:Global)?\\s*\\(",
+      "weight": 3,
+      "flags": "is"
+    }
+  ]
+}

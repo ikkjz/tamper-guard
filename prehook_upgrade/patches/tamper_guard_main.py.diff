@@ -1,0 +1,19 @@
+--- a/tamper_guard_main.py
++++ b/tamper_guard_main.py
+@@ -29,6 +29,7 @@
+     public = None
+ 
+ import tg_core as core
++import prehook_panel_api
+ 
+ CTL = os.path.join(_PLUGIN_DIR, 'tg_ctl.py')
+ PANEL_DB = '/www/server/panel/data/default.db'
+@@ -111,7 +112,7 @@
+ # 插件主类
+ # ---------------------------------------------------------------------------
+ 
+-class tamper_guard_main:
++class tamper_guard_main(prehook_panel_api.PrehookApiMixin):
+ 
+     def __init__(self):
+         try:

@@ -1,0 +1,17 @@
+--- a/index.html
++++ b/index.html
+@@ -60,6 +60,7 @@
+             <p data-tab="locks" onclick="tg.tab('locks')">文件锁</p>
+             <p data-tab="shell" onclick="tg.tab('shell')">Webshell 查杀</p>
+             <p data-tab="defend" onclick="tg.tab('defend')">预拦截与请求检测</p>
++            <p data-tab="prehook" onclick="tg.tab('prehook')">前置拦截模式</p>
+             <p data-tab="learn" onclick="tg.tab('learn')">学习模式与放行</p>
+             <p data-tab="quarantine" onclick="tg.tab('quarantine')">隔离区</p>
+             <p data-tab="settings" onclick="tg.tab('settings')">设置</p>
+@@ -72,4 +73,6 @@
+         </div>
+     </div>
+ </div>
++<link rel="stylesheet" href="/tamper_guard/prehook/prehook.css">
+ <script type="text/javascript" src="/tamper_guard/static/js/main.js"></script>
++<script type="text/javascript" src="/tamper_guard/prehook/prehook.js"></script>
