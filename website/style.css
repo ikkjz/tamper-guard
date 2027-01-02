@@ -288,6 +288,19 @@ img { max-width: 100%; display: block; }
 
 @media (max-width: 860px) { .db-cards { grid-template-columns: 1fr; } }
 
+/* 篡改邮件提醒 */
+.mail-section { background: var(--bg-warm); border-top: 1px solid var(--line); }
+.mail-showcase { margin-top: 32px; }
+.mail-showcase .browser-frame { max-width: 1040px; margin: 0 auto; }
+@media (max-width: 860px) { .mail-showcase { margin-top: 24px; } }
+
+/* 在线更新与补丁中心 */
+.online-section { background: #fff; border-top: 1px solid var(--line); }
+.online-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+.online-shots .browser-frame { min-width: 0; }
+.online-shots img { display: block; width: 100%; height: auto; }
+@media (max-width: 860px) { .online-shots { grid-template-columns: minmax(0, 1fr); } }
+
 /* 判定链路 */
 .pipeline-section { background: var(--bg-warm); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pipeline-box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }

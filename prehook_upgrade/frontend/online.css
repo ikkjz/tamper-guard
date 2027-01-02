@@ -1,0 +1,42 @@
+/* Tamper Guard 在线更新与补丁中心样式（宝塔 #20a53a 主色） */
+.on-wrap { font-size: 13px; color: #1f2937; }
+.on-wrap * { box-sizing: border-box; }
+.on-banner { padding: 13px 16px; border-radius: 4px; margin-bottom: 14px; line-height: 1.7; border: 1px solid; }
+.on-banner b { display: block; font-size: 14px; margin-bottom: 3px; }
+.on-banner.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.on-banner.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.on-banner.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.on-ver { font-weight: 400; font-size: 12px; opacity: .85; }
+.on-tabs { display: inline-flex; border: 1px solid #d0d7de; border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
+.on-tabs span { padding: 7px 16px; cursor: pointer; background: #fff; font-size: 12.5px; }
+.on-tabs span.on { background: #20a53a; color: #fff; }
+.on-sec { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 16px 18px; margin-bottom: 14px; }
+.on-sec-title { font-size: 14px; font-weight: 600; color: #111827; margin-bottom: 14px; padding-left: 9px; border-left: 3px solid #20a53a; }
+.on-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+.on-form-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 11px; }
+.on-form-row > label { width: 116px; flex-shrink: 0; text-align: right; color: #4b5563; padding-top: 6px; font-size: 12.5px; }
+.on-form-row > div, .on-grid .on-form-row { flex: 1; min-width: 0; }
+.on-grid .on-form-row > label { width: 116px; }
+.on-hint { font-size: 11.5px; color: #9ca3af; margin-left: 8px; line-height: 1.7; }
+.on-muted { font-size: 11.5px; color: #9ca3af; }
+.on-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.on-switch, .on-inline { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; padding-top: 5px; }
+.on-tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11.5px; line-height: 18px; }
+.on-tag.ok { background: #dcfce7; color: #15803d; }
+.on-tag.err { background: #fee2e2; color: #b91c1c; }
+.on-tag.warn { background: #fef3c7; color: #b45309; }
+.on-diff { margin: 6px 0 0; padding: 8px 10px; background: #0b1220; color: #a7f3d0; font: 11.5px/1.6 Consolas, Menlo, monospace; border-radius: 3px; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.on-mono { font-family: Consolas, Menlo, monospace; font-size: 11.5px; }
+.on-empty { padding: 24px; text-align: center; color: #9ca3af; background: #f9fafb; border: 1px dashed #e5e7eb; border-radius: 4px; }
+.on-pager { margin-top: 12px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 12px; color: #6b7280; }
+.on-table-fix td { word-break: break-word; }
+@media (max-width: 900px) { .on-grid { grid-template-columns: 1fr; } }
+
+/* 首次使用隐私协议弹窗（强制，不可关闭） */
+.on-privacy-mask { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, .55); z-index: 999999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.on-privacy-box { width: 720px; max-width: 96vw; max-height: 88vh; background: #fff; border-radius: 6px; box-shadow: 0 24px 64px rgba(0,0,0,.28); display: flex; flex-direction: column; overflow: hidden; }
+.on-privacy-head { padding: 14px 20px; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; font-size: 16px; color: #111827; }
+.on-privacy-req { font-size: 11.5px; color: #b45309; background: #fef3c7; padding: 2px 9px; border-radius: 3px; font-weight: 400; }
+.on-privacy-body { padding: 16px 22px; overflow: auto; font-size: 13px; line-height: 1.9; color: #374151; }
+.on-privacy-foot { padding: 12px 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; align-items: center; gap: 10px; background: #f9fafb; }
+.on-privacy-tip { font-size: 12px; color: #9ca3af; margin-right: auto; }

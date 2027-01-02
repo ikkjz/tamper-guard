@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>邮件通知 - UI 预览（模拟数据）</title>
+<style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f3f5f9; color: #1f2937; }
+    .tg-wrap { font-size: 13px; color: #1f2937; }
+    .tg-wrap * { box-sizing: border-box; }
+    .tg-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .tg-btn { display: inline-block; padding: 5px 12px; border: 1px solid #d0d7de; border-radius: 3px; background: #fff; color: #1f2937; cursor: pointer; font-size: 12px; line-height: 18px; }
+    .tg-btn:hover { border-color: #20a53a; color: #20a53a; }
+    .tg-btn-primary { background: #20a53a; border-color: #20a53a; color: #fff; }
+    .tg-btn-primary:hover { background: #1b8f32; border-color: #1b8f32; color: #fff; }
+    .tg-btn-sm { padding: 2px 8px; font-size: 12px; }
+    .tg-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .tg-table { width: 100%; border-collapse: collapse; background: #fff; table-layout: auto; }
+    .tg-table th, .tg-table td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; vertical-align: top; font-size: 12px; line-height: 18px; word-break: break-word; }
+    .tg-table th { background: #f7f8fa; color: #4b5563; font-weight: 600; }
+    .tg-input { border: 1px solid #d1d5db; border-radius: 3px; padding: 6px 10px; font-size: 12px; width: 100%; font-family: inherit; background: #fff; }
+    select.tg-input { width: auto; }
+    .preview-bar { background: #111827; color: #e5e7eb; padding: 9px 18px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .preview-bar b { color: #fff; }
+    .bt-layout { display: flex; min-height: calc(100vh - 38px); }
+    .bt-w-menu { width: 172px; background: #263445; color: #c7d0da; flex-shrink: 0; padding: 10px 0; }
+    .bt-w-menu p { margin: 0; padding: 11px 20px; font-size: 13px; cursor: pointer; }
+    .bt-w-menu p:hover { background: #304158; color: #fff; }
+    .bt-w-menu p.bgw { background: #20a53a; color: #fff; font-weight: 500; }
+    .bt-w-con { flex: 1; padding: 16px 20px; overflow-x: auto; background: #f3f5f9; }
+    #tg_msg { position: fixed; right: 20px; top: 52px; z-index: 99999; padding: 9px 16px; border-radius: 4px; font-size: 12.5px; color: #fff; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+</style>
+<link rel="stylesheet" href="mail.css">
+</head>
+<body>
+<div class="preview-bar">
+    <div>tamper_guard v1.5.0-mail　<b>邮件通知 UI 预览（内置模拟数据，所有按钮可点击）</b></div>
+    <div>网站文件 / 前置拦截 / 数据库被篡改 → 第一时间发邮件</div>
+</div>
+<div class="bt-layout">
+    <div class="bt-w-menu">
+        <p data-tab="overview" onclick="alert('概览页为原插件页面，此处聚焦邮件通知预览')">概览</p>
+        <p data-tab="alerts" onclick="alert('告警记录页为原插件页面，预览略')">告警记录</p>
+        <p data-tab="baseline" onclick="alert('基线管理页为原插件页面，预览略')">基线管理</p>
+        <p data-tab="shell" onclick="alert('Webshell 查杀页为原插件页面，预览略')">Webshell 查杀</p>
+        <p data-tab="defend" onclick="alert('预拦截页为原插件页面，预览略')">预拦截与请求检测</p>
+        <p data-tab="prehook" onclick="window.open('preview.html','_blank')">前置拦截模式</p>
+        <p data-tab="dbg" onclick="window.open('preview_db_guard.html','_blank')">数据库防篡改</p>
+        <p data-tab="mail" class="bgw" onclick="tg.tab('mail')">邮件通知</p>
+        <p data-tab="settings" onclick="alert('设置页为原插件页面，预览略')">设置</p>
+    </div>
+    <div class="bt-w-con">
+        <div class="tg-wrap">
+            <div id="tg_body" class="plugin_body"></div>
+        </div>
+    </div>
+</div>
+<div id="tg_msg"></div>
+
+<script>
+var NOW = Math.floor(Date.now() / 1000);
+var MOCK_PRESETS = [
+  { name: 'QQ 邮箱', host: 'smtp.qq.com', port: 465, security: 'ssl', note: '需在 QQ 邮箱设置中开启 SMTP 并使用 16 位授权码（非登录密码）' },
+  { name: '163 / 126 邮箱', host: 'smtp.163.com', port: 465, security: 'ssl', note: '需在网易邮箱开启 SMTP 服务并使用授权码' },
+  { name: '腾讯企业邮', host: 'smtp.exmail.qq.com', port: 465, security: 'ssl', note: '使用企业邮箱账号与密码/客户端专用密码' },
+  { name: 'Gmail', host: 'smtp.gmail.com', port: 587, security: 'starttls', note: '需开启两步验证并使用应用专用密码' },
+  { name: '本地 Postfix / Sendmail', host: '127.0.0.1', port: 25, security: 'none', note: '服务器已装 MTA 时可直接走本机投递，无需账号密码' }
+];
+var MOCK_LOGS = [
+  { id: 6, ts: NOW - 120, level: 'high', action: '篡改自动恢复', path: '/www/wwwroot/shop/index.php', subject: '[Tamper Guard 告警] HIGH · 篡改自动恢复 · web-01', recipients: 'admin@example.com', status: 'ok', error: '' },
+  { id: 5, ts: NOW - 640, level: 'high', action: '数据库SQL拦截', path: 'db://wp_official', subject: '[Tamper Guard 告警] HIGH · 数据库SQL拦截 · web-01', recipients: 'admin@example.com', status: 'ok', error: '' },
+  { id: 4, ts: NOW - 1900, level: 'test', action: '测试邮件', path: 'panel://test', subject: '[Tamper Guard 告警] 测试邮件 · web-01', recipients: 'admin@example.com', status: 'ok', error: '' },
+  { id: 3, ts: NOW - 4200, level: 'high', action: '篡改自动恢复', path: '/www/wwwroot/shop/config.php', subject: '[Tamper Guard 告警] HIGH · 篡改自动恢复 · web-01', recipients: 'admin@example.com', status: 'failed', error: 'SMTPAuthenticationError: (535, b\'Login Fail\') — 请检查授权码' },
+  { id: 2, ts: NOW - 9000, level: 'medium', action: '新增可疑文件', path: '/www/wwwroot/shop/uploads/x.php', subject: '[Tamper Guard 告警] MEDIUM · 新增可疑文件 · web-01', recipients: 'admin@example.com', status: 'ok', error: '' }
+];
+var MOCK_CONFIG = {
+  mail_enabled: true, mail_host: 'smtp.qq.com', mail_port: 465, mail_security: 'ssl',
+  mail_user: 'security@example.com', mail_from: 'security@example.com',
+  mail_to: 'admin@example.com, ops@example.com', mail_cc: '',
+  mail_subject_prefix: '[Tamper Guard 告警]', mail_min_level: 'medium',
+  mail_min_interval: 300, mail_verify_tls: true, mail_timeout: 10, has_password: true
+};
+var tg = {
+  tab: function (name) { var fn = this['render_' + name]; if (fn) fn.call(this); },
+  msg: function (text, ok) {
+    var el = document.getElementById('tg_msg');
+    el.style.display = 'block'; el.style.background = ok === false ? '#dc2626' : '#20a53a';
+    el.innerText = text; clearTimeout(this._msgT); this._msgT = setTimeout(function () { el.style.display = 'none'; }, 3200);
+  },
+  api: function (method, args, cb) {
+    setTimeout(function () {
+      if (method === 'get_mail_config') {
+        cb({ status: true, config: MOCK_CONFIG, presets: MOCK_PRESETS, stats: { total: MOCK_LOGS.length, ok: 4, failed: 1 } });
+      } else if (method === 'save_mail_config') {
+        Object.keys(args).forEach(function (k) { if (k !== 'mail_password' && k !== 'clear_password') MOCK_CONFIG[k] = args[k]; });
+        if (args.mail_password) MOCK_CONFIG.has_password = true;
+        cb({ status: true, msg: '邮件通知设置已保存，实时防护将在 2 秒内自动加载新配置', config: MOCK_CONFIG });
+      } else if (method === 'test_mail_notify') {
+        MOCK_LOGS.unshift({ id: Date.now(), ts: NOW, level: 'test', action: '测试邮件', path: 'panel://test',
+          subject: '[Tamper Guard 告警] 测试邮件 · web-01', recipients: args.mail_to || MOCK_CONFIG.mail_to,
+          status: 'ok', error: '' });
+        cb({ status: true, msg: '邮件已发送至 ' + (args.mail_to || MOCK_CONFIG.mail_to) });
+      } else if (method === 'get_mail_logs') {
+        var list = MOCK_LOGS.filter(function (x) {
+          if (args.status && x.status !== args.status) return false;
+          if (args.keyword && (x.path + x.action + x.error).indexOf(args.keyword) === -1) return false;
+          return true;
+        });
+        cb({ status: true, total: list.length, page: args.page || 1, size: args.size || 20,
+             logs: list.slice(((args.page || 1) - 1) * (args.size || 20), (args.page || 1) * (args.size || 20)) });
+      } else if (method === 'clear_mail_logs') {
+        MOCK_LOGS.length = 0; cb({ status: true, msg: '发送日志已清空' });
+      }
+    }, 60);
+  }
+};
+</script>
+<script src="mail.js"></script>
+<script>tg.tab('mail');</script>
+</body>
+</html>

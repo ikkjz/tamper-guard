@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>在线更新与补丁中心 - UI 预览（模拟数据）</title>
+<style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f3f5f9; color: #1f2937; }
+    .tg-wrap { font-size: 13px; color: #1f2937; }
+    .tg-wrap * { box-sizing: border-box; }
+    .tg-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .tg-btn { display: inline-block; padding: 5px 12px; border: 1px solid #d0d7de; border-radius: 3px; background: #fff; color: #1f2937; cursor: pointer; font-size: 12px; line-height: 18px; }
+    .tg-btn:hover { border-color: #20a53a; color: #20a53a; }
+    .tg-btn-primary { background: #20a53a; border-color: #20a53a; color: #fff; }
+    .tg-btn-primary:hover { background: #1b8f32; border-color: #1b8f32; color: #fff; }
+    .tg-btn-sm { padding: 2px 8px; font-size: 12px; }
+    .tg-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .tg-table { width: 100%; border-collapse: collapse; background: #fff; table-layout: auto; }
+    .tg-table th, .tg-table td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; vertical-align: top; font-size: 12px; line-height: 18px; word-break: break-word; }
+    .tg-table th { background: #f7f8fa; color: #4b5563; font-weight: 600; }
+    .tg-input { border: 1px solid #d1d5db; border-radius: 3px; padding: 6px 10px; font-size: 12px; width: 100%; font-family: inherit; background: #fff; }
+    select.tg-input { width: auto; }
+    .preview-bar { background: #111827; color: #e5e7eb; padding: 9px 18px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .preview-bar b { color: #fff; }
+    .bt-layout { display: flex; min-height: calc(100vh - 38px); }
+    .bt-w-menu { width: 172px; background: #263445; color: #c7d0da; flex-shrink: 0; padding: 10px 0; }
+    .bt-w-menu p { margin: 0; padding: 11px 20px; font-size: 13px; cursor: pointer; }
+    .bt-w-menu p:hover { background: #304158; color: #fff; }
+    .bt-w-menu p.bgw { background: #20a53a; color: #fff; font-weight: 500; }
+    .bt-w-con { flex: 1; padding: 16px 20px; overflow-x: auto; background: #f3f5f9; }
+    #tg_msg { position: fixed; right: 20px; top: 52px; z-index: 999999; padding: 9px 16px; border-radius: 4px; font-size: 12.5px; color: #fff; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+</style>
+<link rel="stylesheet" href="online.css">
+</head>
+<body>
+<div class="preview-bar">
+    <div>tamper_guard v1.6.0-online　<b>在线更新 / 补丁中心 / 首次隐私协议 UI 预览（模拟数据）</b></div>
+    <div>首次进入会强制弹出隐私协议，同意后才放行面板请求</div>
+</div>
+<div class="bt-layout">
+    <div class="bt-w-menu">
+        <p data-tab="overview" onclick="alert('概览页为原插件页面')">概览</p>
+        <p data-tab="alerts" onclick="alert('告警记录页为原插件页面')">告警记录</p>
+        <p data-tab="prehook" onclick="window.open('preview.html','_blank')">前置拦截模式</p>
+        <p data-tab="dbg" onclick="window.open('preview_db_guard.html','_blank')">数据库防篡改</p>
+        <p data-tab="mail" onclick="window.open('preview_mail.html','_blank')">邮件通知</p>
+        <p data-tab="online" class="bgw" onclick="tg.tab('online')">在线更新与补丁</p>
+        <p data-tab="settings" onclick="alert('设置页为原插件页面')">设置</p>
+    </div>
+    <div class="bt-w-con">
+        <div class="tg-wrap"><div id="tg_body" class="plugin_body"></div></div>
+    </div>
+</div>
+<div id="tg_msg"></div>
+
+<script>
+var NOW = Math.floor(Date.now() / 1000);
+var MOCK_PRIVACY = {
+  accepted: false, need_accept: true, version: '1.0', accepted_version: '', accepted_at: '',
+  title: 'Tamper Guard 隐私与使用协议',
+  text: '欢迎使用 Tamper Guard（以下简称「本插件」）。首次使用请先阅读并同意以下条款：\n\n' +
+        '一、本地数据处理\n1. 本插件运行在你的服务器本地，用于保护网站文件与数据库。它会读取受保护目录的文件路径、内容哈希、进程/用户/命令等溯源信息，并将告警、基线、审计链与邮件发送记录保存在你自己的服务器本地 SQLite 数据库中。\n' +
+        '2. 为检测 Webshell 与内容挂马，插件会在本地计算哈希、扫描文件内容；不会把你的网站源码、数据库业务内容或文件内容自动上传到任何第三方服务器。\n' +
+        '3. 若你启用「邮件提醒」，SMTP 账号与密码/授权码会经本机机器密钥加密后保存在本地 config.json 中，面板接口不会回传明文或密文。\n\n' +
+        '二、在线更新与补丁功能\n1. 「在线更新 / 补丁中心」为可选功能，会向你配置的 GitHub 仓库发起只读 HTTPS 请求，用于检查版本、拉取 .diff/.patch 补丁与源码包。\n' +
+        '2. 该过程仅传输仓库地址、分支、补丁目录与（可选）你填写的 GitHub Token；不会上传服务器文件、网站内容或数据库数据。\n' +
+        '3. 打补丁与在线更新前会自动备份被修改的文件或整个插件目录到本机数据目录，你可以随时回滚。\n\n' +
+        '三、协议更新\n本协议如有变更，会在插件升级后重新提示确认。点击「我已阅读并同意」即表示你已阅读并接受上述条款。'
+};
+var MOCK_CONFIG = {
+  online_enabled: true, online_repo: 'ikkjz/tamper-guard', online_branch: 'main',
+  online_patch_dir: 'prehook_upgrade/patches', has_token: false
+};
+var MOCK_PATCHES = [
+  { name: '01_prehook_core.diff', path: 'prehook_upgrade/patches/01_prehook_core.diff', size: 1248,
+    sha256: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+    preview: '--- a/tg_core.py\n+++ b/tg_core.py\n@@ -12,3 +12,4 @@\n import mail_notify\n+import online_update\n',
+    content: '--- a/tg_core.py\n+++ b/tg_core.py\n@@ -12,3 +12,4 @@\n import mail_notify\n+import online_update\n' },
+  { name: '02_index_menu.diff', path: 'prehook_upgrade/patches/02_index_menu.diff', size: 412,
+    sha256: '99887766554433221100ffeeddccbbaa',
+    preview: '--- a/index.html\n+++ b/index.html\n@@ -62,3 +62,4 @@\n <p data-tab="mail">邮件通知</p>\n+<p data-tab="online">在线更新与补丁</p>\n',
+    content: '--- a/index.html\n+++ b/index.html\n@@ -62,3 +62,4 @@\n <p data-tab="mail">邮件通知</p>\n+<p data-tab="online">在线更新与补丁</p>\n' }
+];
+var MOCK_LOGS = [
+  { id: 2, ts: NOW - 300, patch_name: '01_prehook_core.diff', action: 'apply', status: 'ok', detail: 'tg_core.py', backup_dir: '/www/server/tamper_guard_online_patch_backup_20270102' },
+  { id: 1, ts: NOW - 1800, patch_name: '02_index_menu.diff', action: 'dry_run', status: 'ok', detail: 'index.html', backup_dir: '' }
+];
+var MOCK_UPDATES = [
+  { id: 3, ts: NOW - 3600, action: 'update', ref: 'main', status: 'ok', detail: '源码已同步；补丁链 OK；self-seal OK', backup_path: '/www/server/tamper_guard/backups/online_update_20270102_090000.tar.gz' }
+];
+
+var tg = {
+  cur: 'online',
+  tab: function (name) { this.cur = name; var fn = this['render_' + name]; if (fn) fn.call(this); },
+  msg: function (text, ok) {
+    var el = document.getElementById('tg_msg');
+    el.style.display = 'block'; el.style.background = ok === false ? '#dc2626' : '#20a53a';
+    el.innerText = text; clearTimeout(this._msgT); this._msgT = setTimeout(function () { el.style.display = 'none'; }, 3200);
+  },
+  api: function (method, args, cb) {
+    setTimeout(function () {
+      if (method === 'get_privacy_state') cb({ status: true, privacy: MOCK_PRIVACY });
+      else if (method === 'accept_privacy') {
+        MOCK_PRIVACY.accepted = true; MOCK_PRIVACY.need_accept = false;
+        MOCK_PRIVACY.accepted_version = '1.0'; MOCK_PRIVACY.accepted_at = NOW;
+        cb({ status: true, msg: '已同意隐私协议 v1.0', privacy: MOCK_PRIVACY });
+      } else if (method === 'get_online_config') {
+        cb({ status: true, config: MOCK_CONFIG, privacy: MOCK_PRIVACY, local_version: '1.5.0',
+             stats: { patch_logs: MOCK_LOGS.length, update_logs: MOCK_UPDATES.length,
+                      last_backup: MOCK_UPDATES[0].backup_path, last_backup_at: MOCK_UPDATES[0].ts } });
+      } else if (method === 'save_online_config') {
+        Object.keys(args).forEach(function (k) { if (k !== 'online_token' && k !== 'clear_token') MOCK_CONFIG[k] = args[k]; });
+        cb({ status: true, msg: '在线中心配置已保存', config: MOCK_CONFIG });
+      } else if (method === 'check_online_update') {
+        cb({ status: true, update: { local_version: '1.5.0', channel: 'release', ref: 'v1.6.0',
+             name: '在线更新 / 补丁中心 / 隐私协议', published_at: '2027-01-02T09:00:00Z',
+             update_available: true, html_url: 'https://github.com/ikkjz/tamper-guard/releases/tag/v1.6.0' } });
+      } else if (method === 'do_online_update') {
+        var dry = String(args.dry_run) === '1';
+        if (!dry) MOCK_UPDATES.unshift({ id: Date.now(), ts: NOW, action: 'update', ref: 'v1.6.0', status: 'ok',
+          detail: '源码已同步；补丁链 OK；self-seal OK', backup_path: '/www/server/tamper_guard/backups/online_update_latest.tar.gz' });
+        cb({ status: true, msg: dry ? '预检通过：可下载 ikkjz/tamper-guard@main' : '在线更新完成：源码已同步；补丁链 OK；self-seal OK',
+             backup_path: dry ? '' : '/www/server/tamper_guard/backups/online_update_latest.tar.gz' });
+      } else if (method === 'rollback_online_update') {
+        cb({ status: true, msg: '已回滚到更新前备份：' + args.backup_path });
+      } else if (method === 'list_online_patches') {
+        cb({ status: true, repo: MOCK_CONFIG.online_repo, patch_dir: MOCK_CONFIG.online_patch_dir,
+             branch: MOCK_CONFIG.online_branch, patches: MOCK_PATCHES });
+      } else if (method === 'apply_online_patch') {
+        var dry2 = String(args.dry_run) === '1';
+        if (!dry2) MOCK_LOGS.unshift({ id: Date.now(), ts: NOW, patch_name: args.name, action: 'apply', status: 'ok',
+          detail: 'tg_core.py', backup_dir: '/www/server/tamper_guard_online_patch_backup_mock' });
+        cb({ status: true, msg: dry2 ? '预检通过，将修改：tg_core.py' : '补丁已应用（1 个文件），备份：/www/server/tamper_guard_online_patch_backup_mock',
+             changed: ['tg_core.py'], backup_dir: dry2 ? '' : '/www/server/tamper_guard_online_patch_backup_mock' });
+      } else if (method === 'rollback_online_patch') {
+        cb({ status: true, msg: '已从备份恢复 1 个文件' });
+      } else if (method === 'get_online_logs') {
+        var list = args.type === 'update' ? MOCK_UPDATES : MOCK_LOGS;
+        cb({ status: true, total: list.length, page: args.page || 1, size: args.size || 20, logs: list });
+      }
+    }, 60);
+  }
+};
+window.confirm = function () { return true; };
+</script>
+<script src="online.js"></script>
+<script>tg.tab('online');</script>
+</body>
+</html>

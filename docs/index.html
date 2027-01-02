@@ -25,6 +25,8 @@
       <nav class="nav-links" id="navLinks" aria-label="主导航">
         <a href="#capabilities">产品能力</a>
         <a href="#dbguard">数据库防护</a>
+        <a href="#mail">邮件提醒</a>
+        <a href="#online">在线更新</a>
         <a href="#pipeline">判定链路</a>
         <a href="#architecture">技术架构</a>
         <a href="#interface">界面预览</a>
@@ -50,13 +52,13 @@
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="container">
         <div class="hero-content reveal">
-          <a href="#dbguard" class="eyebrow-pill">
+          <a href="#online" class="eyebrow-pill">
             <span class="dot-live"></span>
-            <span>新版本 · MySQL / PostgreSQL 数据库防篡改上线</span>
+            <span>新版本 · GitHub 在线更新与补丁中心上线</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
           </a>
           <h1 class="hero-title">在文件落地之前，<br><span class="accent-text">拒绝篡改。</span></h1>
-          <p class="hero-sub">同时守护文件系统与数据库。基于 eBPF BPF LSM 在系统调用落地前拦截非法写入；内置 MySQL / PostgreSQL SQL 防火墙代理与行级基线快照恢复，把网页内容与核心数据一并护住。</p>
+          <p class="hero-sub">同时守护文件系统与数据库。基于 eBPF BPF LSM 在系统调用落地前拦截非法写入；内置 MySQL / PostgreSQL SQL 防火墙代理与行级基线快照恢复，篡改第一时间发邮件提醒，还能从 GitHub 直接拉补丁、在线升级与一键回滚。</p>
           <div class="hero-ctas">
             <a href="#quickstart" class="btn btn-dark btn-lg">一键部署到服务器</a>
             <a href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener" class="btn btn-outline btn-lg">Star on GitHub</a>
@@ -115,6 +117,7 @@
           <span>MySQL Protocol</span>
           <span>PostgreSQL Wire</span>
           <span>SQLite WAL</span>
+          <span>GitHub API</span>
         </div>
       </div>
     </section>
@@ -313,6 +316,85 @@
           </div>
           <p class="db-honest-note">边界透明：开启本地代理端口后，走该端口的业务 SQL 享受<strong>事中零窗口阻断</strong>；若业务直连原 3306/5432 端口，SQL 不经过代理，由<strong>定时基线巡检与快照自动恢复兜底</strong>。遇到极端情况改回原端口即可立即绕过代理直连。</p>
         </div>
+      </div>
+    </section>
+
+    <!-- 篡改邮件提醒专区 -->
+    <section class="section mail-section" id="mail">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">MAIL ALERT</div>
+          <h2 class="section-title">出事了，<br>邮件先到。</h2>
+          <p class="section-sub">不用一直盯面板。文件被挂马或替换、前置拦截拒绝非法写入、高危 SQL 被阻断、核心数据行被恢复——统一走原有告警通道，第一时间发邮件到你手机。</p>
+        </div>
+        <div class="db-cards reveal">
+          <article class="db-card">
+            <div class="db-card-tag">纯标准库 SMTP</div>
+            <h3>五分钟配好，不装额外依赖</h3>
+            <ul class="db-list">
+              <li>内置 QQ / 163 / 腾讯企业邮 / Gmail / 本机 Postfix 一键预设</li>
+              <li>SSL(465)、STARTTLS(587)、无加密(25) 全覆盖，支持一键测试发信</li>
+              <li>与原 Webhook（企业微信 / 钉钉 / 飞书）并行，互不干扰</li>
+            </ul>
+          </article>
+          <article class="db-card">
+            <div class="db-card-tag">安全与防刷屏</div>
+            <h3>密码加密存，告警不轰炸</h3>
+            <ul class="db-list">
+              <li>SMTP 密码经本机机器密钥 Encrypt-then-MAC 加密，接口绝不回传明文或密文</li>
+              <li>最低级别过滤 + 最小发送间隔（默认 300 秒）+ 复用原告警聚合</li>
+              <li><code>mail_notify_logs</code> 留存每次发送成功/失败及错误原因，面板可查可清</li>
+            </ul>
+          </article>
+        </div>
+        <div class="mail-showcase reveal">
+          <div class="browser-frame">
+            <div class="browser-bar"><span class="dots"><i></i><i></i><i></i></span><span class="browser-url">宝塔面板 · 邮件通知（真实界面实拍）</span><span></span></div>
+            <img src="assets/mail_config.png" alt="邮件通知配置界面" style="width:100%">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 在线更新与补丁中心专区 -->
+    <section class="section online-section" id="online">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">ONLINE CENTER</div>
+          <h2 class="section-title">补丁不用手动传，<br>升级也能一键回滚。</h2>
+          <p class="section-sub">在面板里直连 GitHub 拉补丁、查新版本、一键升级；首次使用先弹隐私协议，同意前不发起任何联网请求。所有操作自动备份，随时可回到上一个状态。</p>
+        </div>
+        <div class="db-cards reveal">
+          <article class="db-card">
+            <div class="db-card-tag">GitHub 补丁中心</div>
+            <h3>指定目录拉补丁，预检通过才落盘</h3>
+            <ul class="db-list">
+              <li>只读拉取仓库目录下 <code>.diff / .patch</code>，计算 SHA256 校验远端内容</li>
+              <li>纯标准库 unified diff 解析器，自动容错行号偏移，全文件预检后整体应用</li>
+              <li>目标路径严格白名单，禁止 <code>..</code> 与绝对路径；逐文件备份与一键回滚</li>
+            </ul>
+          </article>
+          <article class="db-card">
+            <div class="db-card-tag">在线更新 + 隐私协议</div>
+            <h3>整目录备份再升级，先看协议再联网</h3>
+            <ul class="db-list">
+              <li>检查 Release / 最新提交，安全解包拒绝绝对路径与软硬链接</li>
+              <li>先备份整个插件目录到数据目录，再同步源码、重放增量补丁链并执行 <code>self-seal</code></li>
+              <li>首次使用强制同意隐私协议，同意记录写本机 <code>meta</code> 表并留审计，绝不上传源码与数据库内容</li>
+            </ul>
+          </article>
+        </div>
+        <div class="online-shots reveal">
+          <div class="browser-frame">
+            <div class="browser-bar"><span class="dots"><i></i><i></i><i></i></span><span class="browser-url">宝塔面板 · 在线更新与补丁中心（真实界面实拍）</span><span></span></div>
+            <img src="assets/online_center.png" alt="在线更新与补丁中心界面" loading="lazy">
+          </div>
+          <div class="browser-frame">
+            <div class="browser-bar"><span class="dots"><i></i><i></i><i></i></span><span class="browser-url">宝塔面板 · 首次使用隐私协议门禁（真实界面实拍）</span><span></span></div>
+            <img src="assets/privacy_gate.png" alt="首次使用隐私协议弹窗" loading="lazy">
+          </div>
+        </div>
+        <p class="db-honest-note">边界透明：在线中心仅向你的 GitHub 仓库发起只读 HTTPS 请求（仓库地址、分支、补丁目录与可选 Token），不会上传网站源码、文件内容或数据库数据；关闭在线功能后本地防护照常运行。</p>
       </div>
     </section>
 
@@ -543,6 +625,8 @@ stage_1_path_match(event):
               <button class="cw-tab active" data-code="install" role="tab" aria-selected="true">一键安装（推荐）</button>
               <button class="cw-tab" data-code="manual" role="tab" aria-selected="false">源码手动集成</button>
               <button class="cw-tab" data-code="dbguard" role="tab" aria-selected="false">数据库防篡改</button>
+              <button class="cw-tab" data-code="mail" role="tab" aria-selected="false">邮件提醒</button>
+              <button class="cw-tab" data-code="online" role="tab" aria-selected="false">在线更新与补丁</button>
               <button class="cw-tab" data-code="rollback" role="tab" aria-selected="false">回滚与卸载</button>
               <button class="cw-copy" id="cwCopyBtn">复制代码</button>
             </div>
@@ -595,8 +679,20 @@ stage_1_path_match(event):
             <div class="faq-a"><p>现在可以防！提供双层能力：① SQL 防火墙透明代理监听本地端口（如 127.0.0.1:13306），在 SQL 到达数据库前同步拦截写 Webshell、无 WHERE 清空全表、删表、改权限等危险语句；② 行级基线快照巡检定时比对指定表/指定主键行，被篡改的行按签名快照自动恢复。业务连接需把数据库端口改为代理端口才会经过事中拦截；直连原端口的连接由巡检恢复兜底。</p></div>
           </div>
           <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">网站被篡改后，能第一时间发邮件提醒吗？会不会保存邮箱密码？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>可以。默认全量安装已包含邮件提醒模块，纯 Python 标准库 SMTP，支持 QQ / 163 / 腾讯企业邮 / Gmail 与本机 Postfix。文件篡改、前置拦截、数据库 SQL 拦截与基线恢复统一通过原有告警入口触发邮件，支持级别过滤与最小间隔防刷屏，并留存发送日志。SMTP 密码用本机机器密钥加密保存，面板只返回「已设置」状态，不回传明文或密文；单独安装用 <code>--mail-only</code>，回滚用 <code>--rollback-mail</code>。</p></div>
+          </div>
+          <div class="faq-item">
             <button class="faq-q" aria-expanded="false">SQL 代理会不会保存数据库密码，或者出故障锁死业务？<span class="faq-plus"></span></button>
             <div class="faq-a"><p>代理不接触也不保存密码——认证握手全程透传给真实 MySQL/PostgreSQL，密码只在你添加到面板实例时经本机机器密钥加密保存于巡检配置中。代理只监听本机回环 127.0.0.1 不暴露公网；若极端情况下业务异常，把网站数据库连接端口改回 3306/5432 即可立即绕过代理直连，不会丢失任何业务数据。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">从 GitHub 拉补丁和在线更新，会把服务器数据上传出去吗？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>不会。首次进入面板会强制弹出隐私协议，未同意前所有业务请求排队、不发起任何联网检查；同意版本与时间写本机 <code>meta</code> 表并留审计。在线中心只向 GitHub 发起只读 HTTPS 请求，仅传输仓库地址、分支、补丁目录与（可选）你填写的 Token；绝不上传网站源码、文件内容或数据库数据。补丁与更新前自动备份到本机，随时可回滚；也可关闭在线功能或直接用离线包升级。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">在线更新失败或补丁打坏了，能恢复吗？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>能。补丁应用前先全文件预检，任何一处上下文不匹配整体不落盘；成功应用会把被修改文件备份到插件目录外，支持逐文件回滚。在线更新则会先把整个插件目录打包备份到数据目录 <code>backups/online_update_*.tar.gz</code>，同步源码后按顺序重放增量补丁链并重做自检封存；面板一键即可从备份整目录回滚。</p></div>
           </div>
           <div class="faq-item">
             <button class="faq-q" aria-expanded="false">如果前置拦截服务崩溃或服务器重启，网站会被锁死吗？<span class="faq-plus"></span></button>
@@ -612,7 +708,7 @@ stage_1_path_match(event):
           </div>
           <div class="faq-item">
             <button class="faq-q" aria-expanded="false">如何干净卸载或回滚？<span class="faq-plus"></span></button>
-            <div class="faq-a"><p>运行 <code>install.sh --rollback-prehook</code> 即可从备份目录恢复被改动的 4 个原文件，自动重新执行 self-seal 并重启守护。前置拦截新增的表为独立新表，不影响原有基线和历史告警。</p></div>
+            <div class="faq-a"><p>按层逆序执行即可：<code>--rollback-online</code> → <code>--rollback-mail</code> → <code>--rollback-dbg</code> → <code>--rollback-prehook</code>。每层都会恢复被改动的原文件、自动重新执行 self-seal 并重启守护；新增的表均为独立新表，不影响原有基线和历史告警。</p></div>
           </div>
         </div>
       </div>
@@ -648,6 +744,9 @@ stage_1_path_match(event):
         <div class="footer-col">
           <h5>产品</h5>
           <a href="#capabilities">核心能力</a>
+          <a href="#dbguard">数据库防护</a>
+          <a href="#mail">邮件提醒</a>
+          <a href="#online">在线更新</a>
           <a href="#pipeline">判定链路</a>
           <a href="#architecture">技术架构</a>
           <a href="#interface">界面预览</a>

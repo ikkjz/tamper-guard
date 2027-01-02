@@ -292,6 +292,24 @@
       { t: '# 回滚数据库防篡改补丁（不动业务库数据）：\n', c: 'c-c' },
       { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --rollback-dbg', c: '' }
     ],
+    mail: [
+      { t: '# 已装过防篡改插件？只补邮件提醒模块（纯标准库 SMTP）：\n', c: 'c-c' },
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --mail-only\n\n', c: 'c-g' },
+      { t: '# 宝塔面板 → 服务器防篡改 →「邮件通知」：\n', c: 'c-c' },
+      { t: '# 1) 选 QQ / 163 / 企业邮 / Gmail 预设  2) 填授权码与收件人\n', c: 'c-c' },
+      { t: '# 3) 点「发送测试邮件」验证收信，之后篡改自动发邮件\n\n', c: 'c-c' },
+      { t: '# 回滚邮件提醒补丁（不影响前置与数据库防护）：\n', c: 'c-c' },
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --rollback-mail', c: '' }
+    ],
+    online: [
+      { t: '# 已装过防篡改插件？只补在线更新与补丁中心（含隐私协议）：\n', c: 'c-c' },
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --online-only\n\n', c: 'c-g' },
+      { t: '# 宝塔面板 → 服务器防篡改 →「在线更新与补丁」：\n', c: 'c-c' },
+      { t: '# 1) 首次使用阅读并同意隐私协议  2) 配置仓库/分支/补丁目录\n', c: 'c-c' },
+      { t: '# 3) GitHub 补丁中心预检并应用 .diff/.patch  4) 一键检查更新与回滚\n\n', c: 'c-c' },
+      { t: '# 全量安装时可加 --no-online 跳过；回滚用 --rollback-online：\n', c: 'c-c' },
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --rollback-online', c: '' }
+    ],
     rollback: [
       { t: '# 一键回滚前置拦截补丁（恢复 4 个原文件 + 自检封存 + 重启守护）\n', c: 'c-c' },
       { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh \\\n  | sudo bash -s -- --rollback-prehook\n\n', c: 'c-g' },

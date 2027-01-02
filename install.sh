@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改）
+# Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改 + 邮件提醒 + 在线更新/补丁中心）
 # 仓库: https://github.com/ikkjz/tamper-guard
 #
 # 远程一键安装（推荐 root 执行）：
@@ -26,6 +26,8 @@ DATA_DIR="${TG_DATA_DIR:-/www/server/tamper_guard}"
 MODE="full"
 BACKUP_DIR=""
 WITH_DBG=1
+WITH_MAIL=1
+WITH_ONLINE=1
 INSTALL_DEPS=1
 BUILD_EBPF=1
 INSTALL_PIP=1
@@ -47,7 +49,7 @@ die()  { printf "${C_RED}[FAIL]${C_RST} %s\n" "$*" >&2; exit 1; }
 
 usage() {
     cat <<'EOF'
-Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改）
+Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改 + 邮件提醒 + 在线更新/补丁中心）
 
 远程一键安装（推荐 root 执行）：
   curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash
@@ -58,12 +60,17 @@ Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/Postg
 本地克隆后执行：
   sudo bash install.sh
 
-三种主模式：
-  （默认 full）       安装或升级防篡改插件 + 前置拦截 + MySQL/PG 数据库防篡改 + 启动服务
-  --prehook-only      只集成文件【前置拦截】（不动数据库防篡改）
-  --dbg-only          只给服务器上已有的插件集成【数据库防篡改】（跳过前置补丁与 eBPF 编译）
+运行模式：
+  （默认 full）       安装或升级插件 + 前置拦截 + MySQL/PG 数据库防篡改 + 邮件提醒 + 在线更新/补丁中心
+  --prehook-only      只集成文件【前置拦截】（不动数据库防篡改、邮件提醒与在线中心）
+  --dbg-only          只给已有插件集成【数据库防篡改】（跳过前置补丁与 eBPF 编译）
+  --mail-only         只给已有插件集成【邮件提醒】
+  --online-only       只给已有插件集成【在线更新/补丁中心 + 首次隐私协议】
   --rollback-prehook  回滚最近一次前置拦截补丁（恢复 4 个被改原文件并重新自检封存）
   --rollback-dbg      回滚最近一次数据库防篡改补丁（恢复 3 个被改文件并重新自检封存）
+  --rollback-mail     回滚最近一次邮件提醒补丁（恢复 3 个被改文件并重新自检封存）
+  --rollback-online   回滚最近一次在线中心补丁（恢复 2 个被改文件并重新自检封存）
+                      多层补丁同时存在时请按 online → mail → dbg → prehook 逆序回滚
 
 可选参数：
   --target <目录>         插件安装目录（默认 /www/server/panel/plugin/tamper_guard）
@@ -73,6 +80,8 @@ Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/Postg
   --repo <owner/repo>     GitHub 仓库（默认 ikkjz/tamper-guard）
   --backup <备份目录>     配合回滚参数指定备份目录
   --no-dbg                全量模式下跳过数据库防篡改集成
+  --no-mail               全量模式下跳过邮件提醒集成
+  --no-online             全量模式下跳过在线更新/补丁中心集成（含首次隐私协议）
   --no-deps               不自动 apt/yum 安装 eBPF 编译依赖
   --no-ebpf               跳过 eBPF 编译（前置拦截将走 AppArmor 或自动回退）
   --no-pip                不安装 yara/blake3/pymysql 等可选 Python 加速与驱动库
@@ -95,15 +104,21 @@ while [ $# -gt 0 ]; do
         --no-ebpf)          BUILD_EBPF=0; shift ;;
         --no-pip)           INSTALL_PIP=0; shift ;;
         --no-dbg)           WITH_DBG=0; shift ;;
+        --no-mail)          WITH_MAIL=0; shift ;;
+        --no-online)        WITH_ONLINE=0; shift ;;
         --baseline)         RUN_BASELINE="yes"; shift ;;
         --restart-panel)    RESTART_PANEL=1; shift ;;
         --dry-run)          DRY_RUN=1; shift ;;
         -h|--help)          usage; exit 0 ;;
         full|--full)        MODE="full"; shift ;;
-        prehook-only|--prehook-only) MODE="prehook-only"; WITH_DBG=0; shift ;;
-        dbg-only|--dbg-only) MODE="dbg-only"; WITH_DBG=1; BUILD_EBPF=0; INSTALL_DEPS=0; shift ;;
+        prehook-only|--prehook-only) MODE="prehook-only"; WITH_DBG=0; WITH_MAIL=0; WITH_ONLINE=0; shift ;;
+        dbg-only|--dbg-only) MODE="dbg-only"; WITH_DBG=1; WITH_MAIL=0; WITH_ONLINE=0; BUILD_EBPF=0; INSTALL_DEPS=0; shift ;;
+        mail-only|--mail-only) MODE="mail-only"; WITH_DBG=0; WITH_MAIL=1; WITH_ONLINE=0; BUILD_EBPF=0; INSTALL_DEPS=0; shift ;;
+        online-only|--online-only) MODE="online-only"; WITH_DBG=0; WITH_MAIL=0; WITH_ONLINE=1; BUILD_EBPF=0; INSTALL_DEPS=0; shift ;;
         rollback-prehook|--rollback-prehook) MODE="rollback-prehook"; shift ;;
         rollback-dbg|--rollback-dbg) MODE="rollback-dbg"; shift ;;
+        rollback-mail|--rollback-mail) MODE="rollback-mail"; shift ;;
+        rollback-online|--rollback-online) MODE="rollback-online"; shift ;;
         *) die "未知参数: $1（使用 --help 查看帮助）" ;;
     esac
 done
@@ -204,6 +219,58 @@ if [ "$MODE" = "rollback-dbg" ]; then
     exit 0
 fi
 
+# ---------- 回滚邮件提醒模式 ----------
+if [ "$MODE" = "rollback-mail" ]; then
+    [ -d "$TARGET" ] || die "插件目录不存在: $TARGET"
+    MAIL_BAK="$BACKUP_DIR"
+    if [ -z "$MAIL_BAK" ]; then
+        MAIL_BAK="$(ls -dt "$(dirname "$TARGET")"/tamper_guard_mail_backup_* 2>/dev/null | head -n 1 || true)"
+    fi
+    [ -n "$MAIL_BAK" ] && [ -d "$MAIL_BAK" ] || die "未找到可用的邮件提醒备份目录（tamper_guard_mail_backup_*），请用 --backup 指定"
+    info "使用备份目录回滚邮件提醒: $MAIL_BAK"
+    if [ "$DRY_RUN" -eq 1 ]; then ok "dry-run 完成，未做修改"; exit 0; fi
+    for fn in tg_core.py tamper_guard_main.py index.html; do
+        if [ -f "$MAIL_BAK/$fn.orig" ]; then
+            cp -a "$MAIL_BAK/$fn.orig" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        elif [ -f "$MAIL_BAK/$fn" ]; then
+            cp -a "$MAIL_BAK/$fn" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        fi
+    done
+    rm -f "$TARGET/mail_notify.py" "$TARGET/mail_notify_api.py" "$TARGET/static/js/mail.js" "$TARGET/static/css/mail.css"
+    re_seal_plugin
+    restart_tamper_service || warn "服务重启未完成，请手工检查"
+    ok "邮件提醒已回滚（mail_notify_logs 表保留不影响原功能）。"
+    exit 0
+fi
+
+# ---------- 回滚在线更新/补丁中心模式 ----------
+if [ "$MODE" = "rollback-online" ]; then
+    [ -d "$TARGET" ] || die "插件目录不存在: $TARGET"
+    ON_BAK="$BACKUP_DIR"
+    if [ -z "$ON_BAK" ]; then
+        ON_BAK="$(ls -dt "$(dirname "$TARGET")"/tamper_guard_online_backup_* 2>/dev/null | head -n 1 || true)"
+    fi
+    [ -n "$ON_BAK" ] && [ -d "$ON_BAK" ] || die "未找到可用的在线中心备份目录（tamper_guard_online_backup_*），请用 --backup 指定"
+    info "使用备份目录回滚在线中心: $ON_BAK"
+    if [ "$DRY_RUN" -eq 1 ]; then ok "dry-run 完成，未做修改"; exit 0; fi
+    for fn in tamper_guard_main.py index.html; do
+        if [ -f "$ON_BAK/$fn.orig" ]; then
+            cp -a "$ON_BAK/$fn.orig" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        elif [ -f "$ON_BAK/$fn" ]; then
+            cp -a "$ON_BAK/$fn" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        fi
+    done
+    rm -f "$TARGET/online_update.py" "$TARGET/online_center_api.py" "$TARGET/static/js/online.js" "$TARGET/static/css/online.css"
+    re_seal_plugin
+    restart_tamper_service || warn "服务重启未完成，请手工检查"
+    ok "在线更新/补丁中心已回滚（在线日志与隐私协议记录保留不影响原功能）。"
+    exit 0
+fi
+
 # ---------- 检查目标插件是否已存在 / 已打过前置补丁 ----------
 EXISTING=0
 ALREADY_PATCHED=0
@@ -215,7 +282,7 @@ if [ "$EXISTING" -eq 1 ] && grep -q "prehook_panel_api" "$TARGET/tamper_guard_ma
     ALREADY_PATCHED=1
 fi
 
-if [ "$MODE" = "prehook-only" ] || [ "$MODE" = "dbg-only" ]; then
+if [ "$MODE" = "prehook-only" ] || [ "$MODE" = "dbg-only" ] || [ "$MODE" = "mail-only" ] || [ "$MODE" = "online-only" ]; then
     if [ "$EXISTING" -eq 0 ]; then
         die "$MODE 模式要求目标目录已安装 tamper_guard（缺少 $TARGET/tg_core.py）"
     fi
@@ -268,13 +335,19 @@ if [ "$DRY_RUN" -eq 1 ]; then
     info "dry-run：检查内核与编译环境..."
     [ -f /sys/kernel/btf/vmlinux ] && ok "内核 BTF 存在" || warn "内核 BTF 不存在（/sys/kernel/btf/vmlinux），eBPF 编译将跳过"
     if [ "$EXISTING" -eq 1 ]; then
-        if [ "$MODE" != "dbg-only" ] && [ "$ALREADY_PATCHED" -eq 0 ]; then
+        if [ "$MODE" != "dbg-only" ] && [ "$MODE" != "mail-only" ] && [ "$MODE" != "online-only" ] && [ "$ALREADY_PATCHED" -eq 0 ]; then
             "$PY" "$SRC_DIR/prehook_upgrade/apply_upgrade.py" --target "$TARGET" --dry-run
         else
-            ok "目标已集成前置补丁（或为仅数据库模式），跳过前置补丁写入"
+            ok "目标已集成前置补丁（或为单模块模式），跳过前置补丁写入"
         fi
         if [ "$WITH_DBG" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" ]; then
             "$PY" "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" --target "$TARGET" --dry-run
+        fi
+        if [ "$WITH_MAIL" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_mail_upgrade.py" ]; then
+            "$PY" "$SRC_DIR/prehook_upgrade/apply_mail_upgrade.py" --target "$TARGET" --dry-run
+        fi
+        if [ "$WITH_ONLINE" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_online_upgrade.py" ]; then
+            "$PY" "$SRC_DIR/prehook_upgrade/apply_online_upgrade.py" --target "$TARGET" --dry-run
         fi
     fi
     ok "dry-run 预检通过，未修改任何文件"
@@ -296,8 +369,8 @@ if [ "$MODE" = "full" ]; then
 fi
 
 # ---------- 2. 集成前置拦截（幂等） ----------
-if [ "$MODE" = "dbg-only" ]; then
-    info "仅数据库防篡改模式：跳过前置拦截补丁集成"
+if [ "$MODE" = "dbg-only" ] || [ "$MODE" = "mail-only" ] || [ "$MODE" = "online-only" ]; then
+    info "单模块模式：跳过前置拦截补丁集成"
 elif [ "$ALREADY_PATCHED" -eq 1 ]; then
     info "已集成前置补丁，仅刷新 prehook_kit / 前端 / API 文件并执行幂等数据库迁移..."
     KIT_DIR="$TARGET/prehook_kit"
@@ -340,6 +413,24 @@ if [ "$WITH_DBG" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py"
         info "安装 MySQL 基线巡检轻量驱动 pymysql（失败不阻断安装）..."
         "$PY" -m pip install --disable-pip-version-check pymysql >/dev/null 2>&1 || warn "pymysql 自动安装未完成，可在面板「数据库防篡改」页点击「安装MySQL驱动」重试"
     fi
+fi
+
+# ---------- 2.6 集成邮件提醒（篡改发邮件） ----------
+MAIL_OK=0
+if [ "$WITH_MAIL" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_mail_upgrade.py" ]; then
+    echo "--------------------------------------------------------------"
+    info "集成邮件提醒模块（纯标准库 SMTP，篡改自动发邮件）..."
+    "$PY" "$SRC_DIR/prehook_upgrade/apply_mail_upgrade.py" --target "$TARGET"
+    MAIL_OK=1
+fi
+
+# ---------- 2.7 集成在线更新/补丁中心与首次隐私协议 ----------
+ONLINE_OK=0
+if [ "$WITH_ONLINE" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_online_upgrade.py" ]; then
+    echo "--------------------------------------------------------------"
+    info "集成在线更新/补丁中心与首次隐私协议..."
+    "$PY" "$SRC_DIR/prehook_upgrade/apply_online_upgrade.py" --target "$TARGET"
+    ONLINE_OK=1
 fi
 
 # ---------- 3. eBPF 编译（失败自动降级，绝不阻断整体安装） ----------
@@ -455,7 +546,13 @@ fi
 if [ "$DBG_OK" -eq 1 ]; then
     echo "  - 数据库防篡改:   已集成（MySQL/PG SQL防火墙代理 + 基线快照恢复）"
 fi
+if [ "$MAIL_OK" -eq 1 ]; then
+    echo "  - 邮件提醒:       已集成（篡改/拦截自动发邮件，面板「邮件通知」配置 SMTP）"
+fi
+if [ "$ONLINE_OK" -eq 1 ]; then
+    echo "  - 在线更新/补丁:  已集成（GitHub 补丁中心 + 在线升级 + 首次隐私协议）"
+fi
 echo "=============================================================="
-echo "  使用入口：宝塔面板 → 软件商店 / 安全 → 服务器防篡改 → 「前置拦截模式」/「数据库防篡改」"
+echo "  使用入口：宝塔面板 → 软件商店 / 安全 → 服务器防篡改 → 「前置拦截模式」/「数据库防篡改」/「邮件通知」/「在线更新与补丁」"
 echo "  若菜单未出现或样式未刷新，请按 Ctrl + F5 强制刷新浏览器缓存。"
 echo "=============================================================="
