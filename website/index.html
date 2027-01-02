@@ -363,7 +363,7 @@
         <div class="section-head reveal">
           <div class="eyebrow">ONLINE CENTER</div>
           <h2 class="section-title">补丁不用手动传，<br>升级也能一键回滚。</h2>
-          <p class="section-sub">在面板里直连 GitHub 拉补丁、查新版本、一键升级；首次使用先弹隐私协议，同意前不发起任何联网请求。所有操作自动备份，随时可回到上一个状态。</p>
+          <p class="section-sub">在面板里直连 GitHub 拉补丁、查新版本、一键升级；也能用一条 SSH 指令完成同样的更新。首次使用先弹隐私协议，同意前不发起任何联网请求，所有操作自动备份，随时可回到上一个状态。</p>
         </div>
         <div class="db-cards reveal">
           <article class="db-card">
@@ -396,6 +396,17 @@
           </div>
         </div>
         <p class="db-honest-note">边界透明：在线中心仅向你的 GitHub 仓库发起只读 HTTPS 请求（仓库地址、分支、补丁目录与可选 Token），不会上传网站源码、文件内容或数据库数据；关闭在线功能后本地防护照常运行。</p>
+        <div class="on-cmd-banner reveal">
+          <div class="on-cmd-banner-head">
+            <span><b>面板更新指令</b> · SSH / 宝塔终端 / 定时任务，与面板共用同一套引擎、配置与隐私协议状态</span>
+            <a href="developers.html#cli">查看全部子指令 →</a>
+          </div>
+          <div class="on-cmd-banner-grid">
+            <div><span>远程一键更新</span><code>curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash</code></div>
+            <div><span>面板内等效指令</span><code>python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update</code></div>
+          </div>
+          <div class="on-cmd-banner-more">支持 <code>--check</code> 检查、<code>--list-patches</code> 列补丁、<code>--patch &lt;path&gt; --sha256 &lt;hex&gt;</code> 打补丁、<code>--rollback</code> 回滚、<code>--json</code> 结构化输出；未同意隐私协议时联网指令退出码 2。</div>
+        </div>
         <div class="dev-entry reveal">
           <span>想自己写补丁？格式、白名单、API 与回滚规则全部公开。</span>
           <a href="developers.html" class="btn btn-dark btn-sm">阅读补丁开发文档 →</a>

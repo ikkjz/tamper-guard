@@ -40,3 +40,13 @@
 .on-privacy-body { padding: 16px 22px; overflow: auto; font-size: 13px; line-height: 1.9; color: #374151; }
 .on-privacy-foot { padding: 12px 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: flex-end; align-items: center; gap: 10px; background: #f9fafb; }
 .on-privacy-tip { font-size: 12px; color: #9ca3af; margin-right: auto; }
+
+/* 命令行更新指令 */
+.on-cmd-row { padding: 10px 0; border-top: 1px dashed #e5e7eb; }
+.on-cmd-row:first-of-type { border-top: none; }
+.on-cmd-label { font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+.on-cmd-line { display: flex; align-items: center; gap: 10px; }
+.on-cmd-line code { flex: 1; min-width: 0; display: block; padding: 8px 10px; background: #0b1220; color: #a7f3d0;
+  font: 11.5px/1.6 Consolas, Menlo, monospace; border-radius: 3px; overflow-x: auto; white-space: pre; }
+.on-cmd-copy { flex-shrink: 0; padding: 5px 12px; font-size: 12px; }
+@media (max-width: 900px) { .on-cmd-line { flex-wrap: wrap; } .on-cmd-line code { width: 100%; } }

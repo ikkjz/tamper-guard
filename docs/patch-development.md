@@ -213,6 +213,35 @@ sha256sum prehook_upgrade/patches/20270102_online_probe.diff
 
 文件命名建议：`YYYYMMDD_<功能或编号>.diff`，按日期排序便于面板浏览。提交后，面板「GitHub 补丁中心」点击「刷新列表」即可看到；把上面 `sha256sum` 的结果发给使用者，让他在应用时核对 SHA256。
 
+### 4.5 命令行更新指令（SSH / 宝塔终端 / 定时任务）
+
+面板「在线更新与补丁」页底部提供可一键复制的指令；命令行与面板共用 `online_update.py` 引擎、同一份 `config.json` 与隐私协议状态：
+
+```bash
+# 远程一键更新（自动定位插件目录；老插件缺模块时自动补齐 update_cli.py / online_update.py）
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash
+
+# 子指令：检查 / 列出补丁 / 应用指定补丁 / 回滚 / 隐私协议
+... | sudo bash -s -- --check
+... | sudo bash -s -- --list-patches
+... | sudo bash -s -- --patch prehook_upgrade/patches/20270102_online_probe.diff --sha256 <hex>
+... | sudo bash -s -- --rollback
+
+# 已安装插件内的等效入口（参数完全透传 update_cli.py）
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update check --json
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update patch <path> --sha256 <hex>
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update privacy --accept
+```
+
+| 参数 | 说明 |
+|---|---|
+| `--dry-run` / `--no-restart` / `--json` | 预检、不重启守护、JSON 输出 |
+| `--repo` / `--branch` / `--patch-dir` / `--token` | 覆盖仓库、分支、补丁目录与临时 Token（不落盘） |
+| `--accept-privacy` | 非交互同意隐私协议（写 `privacy_accept` 审计）；未同意时联网指令退出码 `2` |
+| `--backup <路径>` / `--patch-backup <目录>` | 回滚指定在线更新备份或单个热补丁备份 |
+
+完整参数见 `update.sh --help` 与 `update_cli.py --help`；退出码：`0` 成功、`1` 失败、`2` 需先同意隐私协议。
+
 ---
 
 ## 5. 面板 API 契约
@@ -289,7 +318,7 @@ CREATE TABLE IF NOT EXISTS online_update_logs(
 ## 8. 测试与验收清单
 
 ```bash
-# 全套单元测试（62 项，含在线补丁解析/应用/回滚/新建与删除文件回滚/路径穿越/模拟 GitHub API）
+# 全套单元测试（67 项，含在线补丁解析/应用/回滚/新建与删除文件回滚/路径穿越/模拟 GitHub API 与面板更新指令 CLI）
 python -m pytest prehook_upgrade/tests -q
 python -m unittest discover -s prehook_upgrade/tests -q
 
@@ -338,8 +367,10 @@ python3 prehook_upgrade/apply_online_upgrade.py --target /www/server/panel/plugi
 |---|---|
 | `prehook_upgrade/online_update.py` | 白名单、diff 解析/应用/回滚、GitHub 客户端、在线更新、隐私协议、Token 加密 |
 | `prehook_upgrade/api/online_center_api.py` | 面板 12 个 API 方法与隐私门禁 |
-| `prehook_upgrade/frontend/online.js` | 隐私弹窗、补丁中心、在线更新、操作日志 UI |
+| `prehook_upgrade/frontend/online.js` | 隐私弹窗、补丁中心、在线更新、操作日志与命令行更新指令 UI |
+| `update.sh` / `prehook_upgrade/update_cli.py` / `tamper_guard/tg_ctl.py` | 面板更新指令（远程一键更新、CLI 子命令与参数透传） |
 | `prehook_upgrade/tests/test_online_center.py` | 在线中心单元测试与模拟 GitHub API |
+| `prehook_upgrade/tests/test_update_cli.py` | 面板更新指令、门禁、子命令与脚本语法测试 |
 | `prehook_upgrade/patches/*.diff` | 仓库内已有补丁样例（含多 hunk、菜单插入、守护挂钩） |
 | `prehook_upgrade/apply_online_upgrade.py` | 集成脚本标准写法参考 |
 | `prehook_upgrade/README.md` | 前置拦截设计方案与真机验收清单 |

@@ -13,7 +13,7 @@
 [![MySQL / PostgreSQL](https://img.shields.io/badge/database-MySQL%20%2F%20PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)](#dbguard)
 [![Mail Alert](https://img.shields.io/badge/alert-SMTP%20Mail-2563eb?style=flat-square&logo=gmail&logoColor=white)](#mail)
 [![Online Center](https://img.shields.io/badge/online-GitHub%20Patch%20%2F%20Update-7c3aed?style=flat-square&logo=githubactions&logoColor=white)](#online)
-[![Tests](https://img.shields.io/badge/tests-62%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
+[![Tests](https://img.shields.io/badge/tests-67%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
 
 [功能特性](#features) · [数据库防护](#dbguard) · [邮件提醒](#mail) · [在线更新与补丁](#online) · [架构原理](#architecture) · [快速安装](#quickstart) · [效果预览](#screenshots) · [前置拦截手册](prehook_upgrade/README.md) · [补丁开发文档](docs/patch-development.md)
 
@@ -173,6 +173,37 @@ sudo bash install.sh --rollback-online
 sudo bash install.sh --no-online
 ```
 
+### ⌨️ 面板更新指令（SSH / 宝塔终端 / 定时任务）
+
+一条命令即可更新面板，与面板「在线更新与补丁」共用同一套引擎、加密配置与数据库（面板内也可直接复制这些指令）：
+
+```bash
+# 远程一键更新（自动定位插件目录；老插件缺模块时自动补齐）
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash
+
+# 常用子指令
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash -s -- --check
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash -s -- --list-patches
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash -s -- --patch prehook_upgrade/patches/xxx.diff --sha256 <hex>
+curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/update.sh | sudo bash -s -- --rollback
+
+# 已安装插件内的等效指令（无需联网下载脚本）
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update check --json
+python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update privacy --accept
+```
+
+| 操作 | 说明 |
+| --- | --- |
+| `check` / `--check` | 检查 GitHub Release 或最新提交，输出远端版本与更新可用状态 |
+| `update` / 默认 | 整目录备份 → 同步源码 → 重放增量补丁链 → `self-seal` → 重启守护 |
+| `list-patches` / `--list-patches` | 列出指定补丁目录的 `.diff / .patch` 与 SHA256 |
+| `patch <path>` / `--patch <path>` | 拉取指定补丁，支持 `--sha256` 校验、`--dry-run` 预检、自动备份与回滚 |
+| `rollback` / `--rollback` | 回滚最近一次（或 `--backup` 指定）更新前备份；`--patch-backup <目录>` 回滚单个热补丁 |
+| `privacy [--accept]` | 查看或显式同意首次隐私协议；自动化脚本可加 `--accept-privacy`，同样写审计 |
+
+命令行同样受隐私协议门禁约束，未同意时退出码 `2`；支持 `--json` 结构化输出、`--no-restart`、`--token`（本次临时使用不落盘）、`--repo` / `--branch` / `--patch-dir` 覆盖，完整参数见 `update.sh --help`。
+
 > [!TIP]
 > **离线使用完全不受影响**：在线中心只读访问 GitHub，可随时在面板关闭「启用在线功能」；即使不装在线模块，前置拦截、数据库防篡改与邮件提醒照常运行。GitHub Token 使用本机机器密钥 Encrypt-then-MAC 加密存 `online_token_enc`（随 `config.json` 受 HMAC 签名保护），接口只返回 `has_token`，绝不回传明文或密文。
 >
@@ -292,7 +323,7 @@ sudo bash install.sh
 - **前置拦截模式**：顶部状态条显示当前生效后端（`eBPF BPF LSM` / `AppArmor` / `已回退事后恢复`）及原因。
 - **数据库防篡改**：先在「实例与 SQL 代理」添加或一键导入 MySQL / PG 数据库（可在线安装驱动、测试连接、开启代理），再在「基线策略与恢复」对核心表建立行级快照。
 - **邮件通知**：选 SMTP 预设（或填自建服务器）、填授权码与收件人，点「发送测试邮件」验证收信，之后篡改即自动发邮件。
-- **在线更新与补丁**：首次进入先阅读并同意隐私协议，然后在「在线更新与补丁」页检查更新、从 GitHub 补丁目录拉取并预检/应用补丁，或一键更新与回滚。
+- **在线更新与补丁**：首次进入先阅读并同意隐私协议，然后在「在线更新与补丁」页检查更新、从 GitHub 补丁目录拉取并预检/应用补丁，或一键更新与回滚；页面底部可直接复制命令行更新指令，也能在 SSH 执行 `update.sh` 或 `tg_ctl.py update`。
 
 如需单独给已有插件集成数据库防篡改（同样支持 `--dry-run` 与 `--rollback`）：
 
@@ -343,7 +374,7 @@ python3 prehook_upgrade/tests/check_c_syntax.py
 </details>
 
 > [!NOTE]
-> **当前验证状态**：**62 项 pytest/unittest 测试全绿**（含用真实 socket 假 MySQL / PG 服务端验证「被拦截 SQL 后端零字节收到、同连接后续正常 SQL 不受影响、PG 扩展协议 skip-until-Sync 状态对齐」的协议级穿透测试、真实本地 SMTP 假服务器收信验证，以及在线补丁解析/应用/回滚/路径白名单/GitHub 客户端模拟/隐私协议与全栈四层集成回滚测试）、C 源码语法检查、前置/数据库/邮件/在线四层补丁安装/幂等/逐字节回滚验证、Playwright 浏览器各模块零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截、真实 MySQL/PG 实例联调、真实 SMTP 发信与私有仓库 Token 请求需在目标 Linux 上完成真机验收。
+> **当前验证状态**：**67 项 pytest/unittest 测试全绿**（含用真实 socket 假 MySQL / PG 服务端验证「被拦截 SQL 后端零字节收到、同连接后续正常 SQL 不受影响、PG 扩展协议 skip-until-Sync 状态对齐」的协议级穿透测试、真实本地 SMTP 假服务器收信验证，以及在线补丁解析/应用/回滚/路径白名单/GitHub 客户端模拟/隐私协议与全栈四层集成回滚测试）、C 源码语法检查、前置/数据库/邮件/在线四层补丁安装/幂等/逐字节回滚验证、Playwright 浏览器各模块零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截、真实 MySQL/PG 实例联调、真实 SMTP 发信与私有仓库 Token 请求需在目标 Linux 上完成真机验收。
 
 <a id="screenshots"></a>
 
@@ -386,6 +417,7 @@ python3 prehook_upgrade/tests/check_c_syntax.py
 ```text
 tamper-guard/
 ├── install.sh                    # 🆕 一键安装入口（远程 curl | bash / 增量升级 / 一键回滚）
+├── update.sh                     # 🆕 面板更新指令（远程一键更新 / 检查 / 拉补丁 / 回滚）
 ├── tamper_guard/                 # 原防篡改插件 v1.4.0 完整源码
 │   ├── tg_core.py                # 核心逻辑：基线 / 监听 / 恢复 / 审计链 / YARA
 │   ├── tamper_daemon.py          # 常驻守护进程
@@ -405,6 +437,7 @@ tamper-guard/
 │   ├── mail_notify.py            # 🆕 纯标准库 SMTP 邮件通知核心（加密密码 / 节流 / 日志）
 │   ├── apply_mail_upgrade.py     # 🆕 邮件提醒独立安装 / 预检 / 回滚脚本
 │   ├── online_update.py          # 🆕 隐私协议 / GitHub 补丁中心 / 在线更新与回滚核心
+│   ├── update_cli.py             # 🆕 面板更新指令 CLI（check/update/patch/rollback/privacy，--json）
 │   ├── apply_online_upgrade.py   # 🆕 在线中心独立安装 / 预检 / 回滚脚本
 │   └── README.md                 # 完整设计、边界与真机验收清单
 ├── website/                      # 🆕 OpenAI 风格产品官网静态源码（与 GitHub Pages docs/ 同步）

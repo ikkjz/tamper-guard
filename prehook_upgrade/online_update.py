@@ -60,7 +60,7 @@ _CLOUDFLARE = 'https://codeload.github.com'
 _ALLOWED_EXACT = {
     'tg_core.py', 'tamper_guard_main.py', 'tamper_daemon.py', 'index.html', 'tg_ctl.py',
     'info.json', 'install.sh', 'uninstall.sh', 'prehook_panel_api.py', 'db_guard_panel_api.py',
-    'mail_notify_api.py', 'online_center_api.py', 'mail_notify.py', 'online_update.py',
+    'mail_notify_api.py', 'online_center_api.py', 'mail_notify.py', 'online_update.py', 'update_cli.py',
 }
 _ALLOWED_PREFIX = (
     'static/', 'prehook_kit/', 'prehook/', 'db_guard/', 'rules/', 'tests/', 'docs/',

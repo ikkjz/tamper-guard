@@ -27,6 +27,7 @@ tamper_guard 命令行入口
   tg_ctl.py yara [status|test|update|reset|reload]   # YARA webshell 规则（可选增强）
   tg_ctl.py deps               # 可选依赖引擎状态（yara/blake3/xxhash/psutil/orjson）
   tg_ctl.py sysinfo            # 主机资源与守护进程占用
+  tg_ctl.py update [check|update|list-patches|patch|rollback|privacy]  # 面板更新指令（透传 update_cli.py）
 重任务支持 --task-id <id>：由面板创建 tasks 行后传入，执行过程与结果回写该行。
 """
 import os
@@ -810,6 +811,27 @@ def cmd_daemon(args):
     return tamper_daemon.main()
 
 
+def cmd_update(cli_args=None):
+    """面板更新指令：透传参数给同目录 update_cli.py（与面板在线中心共用引擎）。"""
+    cli = os.path.join(_HERE, 'update_cli.py')
+    if not os.path.isfile(cli):
+        sys.stderr.write('未找到 update_cli.py，请先执行在线中心集成：\n'
+                         '  curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh '
+                         '| sudo bash -s -- --online-only\n')
+        return 1
+    extra = list(cli_args or [])
+    if extra and extra[0] in ('--check', '--list-patches', '--rollback', '--privacy'):
+        extra[0] = extra[0].lstrip('-')
+    if _HERE not in sys.path:
+        sys.path.insert(0, _HERE)
+    try:
+        import update_cli
+    except Exception as e:
+        sys.stderr.write('加载 update_cli.py 失败：%s\n' % e)
+        return 1
+    return update_cli.main(extra)
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog='tg_ctl.py', description='tamper_guard control tool')
     sub = p.add_subparsers(dest='cmd')
@@ -903,12 +925,20 @@ def build_parser():
     add('deps', cmd_deps, help='report optional dependency engines (yara/blake3/xxhash/psutil/orjson)')
     add('sysinfo', cmd_sysinfo, help='report host resources and daemon process usage')
     add('daemon', cmd_daemon, help='run realtime daemon in foreground')
+    # ---- v1.6 面板更新指令 ----
+    sp = add('update', cmd_update,
+             help='panel update command: check | update | list-patches | patch | rollback | privacy')
+    sp.add_argument('cli_args', nargs=argparse.REMAINDER, help='arguments forwarded to update_cli.py')
     return p
 
 
 def main(argv=None):
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == 'update':
+        # update 的全部参数原样透传给 update_cli.py，避免与 argparse 选项冲突
+        return cmd_update(raw[1:])
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw)
     if not getattr(args, 'cmd', None):
         parser.print_help()
         return 2

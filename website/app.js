@@ -308,7 +308,13 @@
       { t: '# 1) 首次使用阅读并同意隐私协议  2) 配置仓库/分支/补丁目录\n', c: 'c-c' },
       { t: '# 3) GitHub 补丁中心预检并应用 .diff/.patch  4) 一键检查更新与回滚\n\n', c: 'c-c' },
       { t: '# 全量安装时可加 --no-online 跳过；回滚用 --rollback-online：\n', c: 'c-c' },
-      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --rollback-online', c: '' }
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/install.sh | sudo bash -s -- --rollback-online\n\n', c: '' },
+      { t: '# 面板更新指令（SSH / 定时任务，与面板共用引擎与隐私状态）：\n', c: 'c-c' },
+      { t: 'curl -fsSL https://raw.githubusercontent.com/ikkjz/\\\ntamper-guard/main/update.sh | sudo bash\n\n', c: 'c-g' },
+      { t: '# 检查 / 列补丁 / 打补丁 / 回滚 / 非交互同意隐私协议：\n', c: 'c-c' },
+      { t: 'python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update check --json\n', c: '' },
+      { t: 'python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update patch <path> --sha256 <hex>\n', c: '' },
+      { t: 'python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update rollback', c: '' }
     ],
     rollback: [
       { t: '# 一键回滚前置拦截补丁（恢复 4 个原文件 + 自检封存 + 重启守护）\n', c: 'c-c' },

@@ -215,9 +215,65 @@
         '</div><div id="on_update_out"></div>' +
         (st.last_backup ? '<div class="on-hint" style="margin-top:8px">最近更新备份：' + esc(st.last_backup) +
           '（' + esc(fmtTime(st.last_backup_at)) + '）</div>' : '') +
-        '</div>';
+        '</div>' +
+        this._onCmdHtml();
       this._onSubHtml(h);
       if (this._updateInfo) this._onShowUpdateInfo(this._updateInfo);
+    },
+
+    /* ---- 命令行更新指令（与面板共用同一引擎、配置与数据库） ---- */
+    _onCmdHtml: function () {
+      var c = this._onState.config || {};
+      var repo = esc(c.online_repo || 'ikkjz/tamper-guard');
+      var branch = esc(c.online_branch || 'main');
+      var pluginDir = esc(c.plugin_dir || '/www/server/panel/plugin/tamper_guard');
+      var cmds = [
+        ['一键更新面板（SSH 执行，自动定位插件目录）',
+         'curl -fsSL https://raw.githubusercontent.com/' + repo + '/' + branch + '/update.sh | sudo bash'],
+        ['面板内更新指令（等效于上方「一键在线更新」）',
+         'python3 ' + pluginDir + '/tg_ctl.py update'],
+        ['只检查远端版本 / 列出 GitHub 补丁',
+         'python3 ' + pluginDir + '/tg_ctl.py update check --json'],
+        ['拉取并应用指定补丁（含 SHA256 校验与自动备份）',
+         'python3 ' + pluginDir + '/tg_ctl.py update patch ' + esc(c.online_patch_dir || 'prehook_upgrade/patches') + '/xxx.diff --sha256 <hex>'],
+        ['回滚到最近一次更新前备份',
+         'python3 ' + pluginDir + '/tg_ctl.py update rollback'],
+        ['非交互首次同意隐私协议（自动化脚本用）',
+         'python3 ' + pluginDir + '/tg_ctl.py update privacy --accept']
+      ];
+      var rows = '';
+      for (var i = 0; i < cmds.length; i++) {
+        rows += '<div class="on-cmd-row"><div class="on-cmd-label">' + cmds[i][0] + '</div>' +
+          '<div class="on-cmd-line"><code id="on_cmd_' + i + '">' + cmds[i][1] + '</code>' +
+          '<button type="button" class="tg-btn on-cmd-copy" data-cmd="on_cmd_' + i + '" onclick="tg.onCopyCmd(this)">复制</button>' +
+          '</div></div>';
+      }
+      return '<div class="on-sec"><div class="on-sec-title">命令行更新指令</div>' +
+        '<div class="on-hint" style="margin:0 0 12px 0">支持 SSH / 宝塔终端 / 定时任务调用，与面板共用同一套更新引擎、加密配置与隐私协议状态；' +
+        '执行前自动备份，命令参数详见 <code>update.sh --help</code>。</div>' + rows + '</div>';
+    },
+
+    onCopyCmd: function (btn) {
+      var el = document.getElementById(btn.getAttribute('data-cmd'));
+      var text = el ? el.innerText || el.textContent : '';
+      function done() {
+        var old = btn.innerText;
+        btn.innerText = '已复制';
+        setTimeout(function () { btn.innerText = old; }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+      } else fallback();
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
     },
 
     onCheckUpdate: function () {

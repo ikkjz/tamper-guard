@@ -126,6 +126,7 @@ def do_install(target, backup_dir=None, dry_run=False):
 
     for src_rel, dst_rel in (
         ('online_update.py', 'online_update.py'),
+        ('update_cli.py', 'update_cli.py'),
         ('api/online_center_api.py', 'online_center_api.py'),
         ('frontend/online.js', os.path.join('static', 'js', 'online.js')),
         ('frontend/online.css', os.path.join('static', 'css', 'online.css')),
@@ -155,7 +156,7 @@ def do_rollback(target, backup_dir):
         if os.path.isfile(bp) and os.path.isfile(dp):
             shutil.copyfile(bp, dp)
             print('已恢复原文件 %s' % dp)
-    for rel in ('online_update.py', 'online_center_api.py',
+    for rel in ('online_update.py', 'update_cli.py', 'online_center_api.py',
                 os.path.join('static', 'js', 'online.js'), os.path.join('static', 'css', 'online.css')):
         p = os.path.join(target, rel)
         if os.path.isfile(p):
