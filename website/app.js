@@ -351,6 +351,73 @@
     });
   }
 
+  /* 8.5 补丁开发专区代码示例 */
+  var devCodes = {
+    gen: [
+      { t: '# 1) 准备两份当前插件源码（a 原样，b 用于修改）\n', c: 'c-c' },
+      { t: 'WORK=/tmp/tg_patch_dev && rm -rf "$WORK" && mkdir -p "$WORK"\n', c: '' },
+      { t: 'cp -r /www/server/panel/plugin/tamper_guard "$WORK/a"\n', c: '' },
+      { t: 'cp -r /www/server/panel/plugin/tamper_guard "$WORK/b"\n\n', c: '' },
+      { t: '# 2) 在 b 中改完后生成标准 unified diff\n', c: 'c-c' },
+      { t: 'cd "$WORK" && diff -u a/tg_core.py b/tg_core.py > fix.diff\n\n', c: 'c-g' },
+      { t: '# 3) 新建文件：把文件头改为 --- /dev/null\n', c: 'c-c' },
+      { t: 'diff -u a/static/js/probe.js b/static/js/probe.js \\\n  | sed \'1s|^--- a/|--- /dev/null|; 2s|^+++ b/|+++ b/|\' > probe.diff\n\n', c: '' },
+      { t: '# 4) 提交到 prehook_upgrade/patches/ 并公示 SHA256\n', c: 'c-c' },
+      { t: 'sha256sum prehook_upgrade/patches/20270102_probe.diff', c: 'c-b' }
+    ],
+    check: [
+      { t: '# dry_run：只做全文件上下文预检，不写盘\n', c: 'c-c' },
+      { t: "r = ou.apply_patch_text(diff, plugin, dry_run=True)\n", c: '' },
+      { t: "assert r['ok'], r['error']\n\n", c: 'c-g' },
+      { t: '# 正式应用：自动备份 + tg_manifest.json + self-seal\n', c: 'c-c' },
+      { t: 'r = ou.apply_patch_text(diff, plugin)\n', c: '' },
+      { t: "print(r['changed'], r['backup_dir'])\n\n", c: 'c-b' },
+      { t: '# 回滚：还原 backed / deleted，删除补丁新建的 created\n', c: 'c-c' },
+      { t: "ok, msg = ou.rollback_patch_backup(r['backup_dir'], plugin)\n", c: '' },
+      { t: 'assert ok, msg', c: 'c-g' }
+    ],
+    integrate: [
+      { t: '# 集成级补丁：先内存预检，再正式安装\n', c: 'c-c' },
+      { t: 'python3 prehook_upgrade/apply_online_upgrade.py \\\n  --target /www/server/panel/plugin/tamper_guard --dry-run\n', c: 'c-g' },
+      { t: 'python3 prehook_upgrade/apply_online_upgrade.py \\\n  --target /www/server/panel/plugin/tamper_guard\n\n', c: 'c-g' },
+      { t: '# 逐字节回滚到安装前备份\n', c: 'c-c' },
+      { t: 'python3 prehook_upgrade/apply_online_upgrade.py \\\n  --target /www/server/panel/plugin/tamper_guard \\\n  --rollback <备份目录>\n\n', c: '' },
+      { t: '# 新增能力后同步 _UPGRADE_CHAIN 与 install.sh，并跑全套测试\n', c: 'c-c' },
+      { t: 'python -m pytest prehook_upgrade/tests -q', c: 'c-b' }
+    ]
+  };
+  var devCodeBlock = $('#devCodeBlock');
+  var devCopyBtn = $('#devCopyBtn');
+  var curDevCodeKey = 'gen';
+
+  function renderDevCode(key) {
+    curDevCodeKey = key;
+    devCodeBlock.innerHTML = '';
+    devCodes[key].forEach(function (seg) {
+      var span = document.createElement('span');
+      if (seg.c) span.className = seg.c;
+      span.textContent = seg.t;
+      devCodeBlock.appendChild(span);
+    });
+  }
+  if (devCodeBlock) {
+    renderDevCode('gen');
+    $all('[data-devcode]').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        $all('[data-devcode]').forEach(function (t) { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+        tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+        renderDevCode(tab.getAttribute('data-devcode'));
+      });
+    });
+    if (devCopyBtn) {
+      devCopyBtn.addEventListener('click', function () {
+        var raw = devCodes[curDevCodeKey].map(function (s) { return s.t; }).join('');
+        copyText(raw, function (ok) { flashBtn(devCopyBtn, ok ? '已复制 ✓' : '复制失败', '复制代码'); });
+      });
+    }
+  }
+
   /* 9. FAQ 手风琴 */
   $all('.faq-item').forEach(function (item) {
     var btn = $('.faq-q', item);

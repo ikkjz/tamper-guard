@@ -557,11 +557,17 @@ def apply_patch_text(patch_text, target_dir, dry_run=False, backup_dir=None):
     bak = backup_dir or os.path.join(target_dir, '..', 'tamper_guard_online_patch_backup_%s' % ts)
     bak = os.path.abspath(bak)
     os.makedirs(bak, exist_ok=True)
-    for rel, full, old_text, _, _ in plan:
+    manifest = {'version': 1, 'backed': [], 'created': [], 'deleted': []}
+    for rel, full, old_text, _, is_delete in plan:
         if os.path.isfile(full):
             dst = os.path.join(bak, rel.replace('/', '__'))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(full, dst)
+            manifest['deleted' if is_delete else 'backed'].append(rel)
+        elif not is_delete:
+            manifest['created'].append(rel)
+    with open(os.path.join(bak, 'tg_manifest.json'), 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
     for rel, full, _, new_text, is_delete in plan:
         if is_delete:
             if os.path.isfile(full):
@@ -574,10 +580,36 @@ def apply_patch_text(patch_text, target_dir, dry_run=False, backup_dir=None):
 
 
 def rollback_patch_backup(backup_dir, target_dir):
+    """按备份还原；含 tg_manifest.json 的新备份同时删除补丁新建的文件。"""
     target_dir = os.path.abspath(target_dir)
     backup_dir = os.path.abspath(backup_dir)
     if not os.path.isdir(backup_dir):
         return False, '备份目录不存在'
+    manifest_path = os.path.join(backup_dir, 'tg_manifest.json')
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, encoding='utf-8') as f:
+                mf = json.load(f)
+        except Exception as e:
+            return False, '备份清单损坏: %s' % e
+        count = 0
+        try:
+            for rel in mf.get('created', []):
+                _, full = safe_target_path(rel, target_dir)
+                if os.path.isfile(full):
+                    os.remove(full)
+                    count += 1
+            for rel in mf.get('backed', []) + mf.get('deleted', []):
+                src = os.path.join(backup_dir, rel.replace('/', '__'))
+                _, full = safe_target_path(rel, target_dir)
+                if not os.path.isfile(src):
+                    return False, '备份文件缺失: %s' % rel
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                shutil.copyfile(src, full)
+                count += 1
+        except Exception as e:
+            return False, str(e)
+        return True, '已从备份恢复 %d 个文件' % count
     count = 0
     for fn in os.listdir(backup_dir):
         src = os.path.join(backup_dir, fn)

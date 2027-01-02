@@ -27,6 +27,7 @@
         <a href="#dbguard">数据库防护</a>
         <a href="#mail">邮件提醒</a>
         <a href="#online">在线更新</a>
+        <a href="#develop">补丁开发</a>
         <a href="#pipeline">判定链路</a>
         <a href="#architecture">技术架构</a>
         <a href="#interface">界面预览</a>
@@ -395,6 +396,72 @@
           </div>
         </div>
         <p class="db-honest-note">边界透明：在线中心仅向你的 GitHub 仓库发起只读 HTTPS 请求（仓库地址、分支、补丁目录与可选 Token），不会上传网站源码、文件内容或数据库数据；关闭在线功能后本地防护照常运行。</p>
+        <div class="dev-entry reveal">
+          <span>想自己写补丁？格式、白名单、API 与回滚规则全部公开。</span>
+          <a href="developers.html" class="btn btn-dark btn-sm">阅读补丁开发文档 →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 补丁开发专区 -->
+    <section class="section develop-section" id="develop">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">DEVELOPER DOCS</div>
+          <h2 class="section-title">补丁怎么写，<br>规则全公开。</h2>
+          <p class="section-sub">标准 unified diff、严格路径白名单、SHA256 校验、全文件预检与逐文件回滚。写好的 <code>.diff / .patch</code> 放进仓库补丁目录，面板即可直接拉取应用。</p>
+        </div>
+        <div class="dev-cards reveal">
+          <article class="db-card">
+            <div class="db-card-tag accent">01 · 路径白名单</div>
+            <h3>只允许插件目录内的已知位置</h3>
+            <ul class="db-list">
+              <li>精确放行 <code>tg_core.py</code>、<code>tamper_guard_main.py</code>、<code>index.html</code> 等 14 个核心文件</li>
+              <li>前缀放行 <code>static/</code>、<code>prehook_kit/</code>、<code>prehook/</code>、<code>db_guard/</code>、<code>rules/</code>、<code>tests/</code>、<code>docs/</code></li>
+              <li>禁止 <code>..</code>、绝对路径、反斜杠与 <code>config.json</code> / <code>guard.db</code></li>
+            </ul>
+          </article>
+          <article class="db-card">
+            <div class="db-card-tag accent">02 · Diff 规范</div>
+            <h3>纯标准库解析，容错行号偏移</h3>
+            <ul class="db-list">
+              <li><code>--- a/...</code> 与 <code>+++ b/...</code> 相邻；新建用 <code>--- /dev/null</code>，删除用 <code>+++ /dev/null</code></li>
+              <li>hunk 三级定位：精确 → 全文偏移 → 忽略行首空白；多 hunk 倒序应用</li>
+              <li>所有文件先在内存预检，任何一处失败整体不落盘；不支持二进制与重命名</li>
+            </ul>
+          </article>
+          <article class="db-card">
+            <div class="db-card-tag accent">03 · 备份与回滚</div>
+            <h3>新建、修改、删除都能还原</h3>
+            <ul class="db-list">
+              <li>应用前自动备份到插件目录外，附 <code>tg_manifest.json</code> 记录 <code>backed / created / deleted</code></li>
+              <li>回滚先还原已有文件，再删除补丁新建文件；老格式备份兼容</li>
+              <li>改到 <code>SELF_FILES</code> 自动重做 <code>self-seal</code>，不让守护误报篡改</li>
+            </ul>
+          </article>
+          <article class="db-card">
+            <div class="db-card-tag accent">04 · API 与日志</div>
+            <h3>12 个面板接口，全程可审计</h3>
+            <ul class="db-list">
+              <li>隐私门禁 → 配置 → 列表 / 预检 / 应用 / 回滚 → 更新检查 / 升级 / 回滚</li>
+              <li><code>online_patch_logs</code> 与 <code>online_update_logs</code> 记录时间、状态、详情与备份路径</li>
+              <li>跨版本大改用 <code>apply_*_upgrade.py</code>，按 <code>_UPGRADE_CHAIN</code> 顺序重放</li>
+            </ul>
+          </article>
+        </div>
+        <div class="dev-code-window reveal">
+          <div class="cw-tabs dev-tabs" role="tablist" aria-label="补丁开发示例">
+            <button class="cw-tab active" data-devcode="gen" role="tab" aria-selected="true">生成补丁</button>
+            <button class="cw-tab" data-devcode="check" role="tab" aria-selected="false">预检与回滚</button>
+            <button class="cw-tab" data-devcode="integrate" role="tab" aria-selected="false">集成级补丁</button>
+            <button class="cw-copy" id="devCopyBtn">复制代码</button>
+          </div>
+          <pre class="cw-pre"><code id="devCodeBlock"></code></pre>
+        </div>
+        <div class="dev-actions reveal">
+          <a href="developers.html" class="btn btn-dark btn-lg">查看完整补丁开发文档</a>
+          <a href="https://github.com/ikkjz/tamper-guard/blob/main/docs/patch-development.md" target="_blank" rel="noopener" class="btn btn-outline btn-lg">在 GitHub 阅读 Markdown</a>
+        </div>
       </div>
     </section>
 
@@ -756,6 +823,7 @@ stage_1_path_match(event):
           <a href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener">GitHub 仓库</a>
           <a href="https://github.com/ikkjz/tamper-guard/blob/main/prehook_upgrade/api/API.md" target="_blank" rel="noopener">API 接口文档</a>
           <a href="https://github.com/ikkjz/tamper-guard/blob/main/prehook_upgrade/README.md" target="_blank" rel="noopener">集成与验收指南</a>
+          <a href="developers.html">补丁开发文档</a>
           <a href="https://github.com/ikkjz/tamper-guard/blob/main/install.sh" target="_blank" rel="noopener">一键安装脚本</a>
         </div>
         <div class="footer-col">

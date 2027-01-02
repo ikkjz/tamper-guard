@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>补丁开发文档 — Tamper Guard</title>
+  <meta name="description" content="Tamper Guard 补丁开发文档：GitHub 目录拉补丁、路径白名单、unified diff 规范、预检与回滚、面板 API 契约与集成级补丁指南。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="nav" id="topNav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand" aria-label="Tamper Guard 首页">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M16 3L27 7.2V15.5C27 22.1 22.4 26.9 16 29C9.6 26.9 5 22.1 5 15.5V7.2L16 3Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M10.5 16.2L14.2 19.8L21.8 12.2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Tamper Guard</span>
+      </a>
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
+        <a href="index.html#capabilities">产品能力</a>
+        <a href="index.html#dbguard">数据库防护</a>
+        <a href="index.html#mail">邮件提醒</a>
+        <a href="index.html#online">在线更新</a>
+        <a href="#overview" style="color:var(--accent-dark)">补丁开发</a>
+        <a href="index.html#quickstart">快速开始</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-github" href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="index.html#quickstart" class="btn btn-dark btn-sm">立即部署</a>
+        <button class="menu-btn" id="menuBtn" aria-label="打开菜单" aria-expanded="false">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="doc-hero">
+    <div class="container">
+      <div class="doc-crumb"><a href="index.html">首页</a><span>/</span><a href="index.html#develop">补丁开发</a><span>/</span><span>开发文档</span></div>
+      <h1>补丁开发文档</h1>
+      <p>如何编写、验证、发布与回滚可被「在线更新与补丁中心」直接消费的补丁。从 unified diff 格式到路径白名单、面板 API 契约与集成级补丁规范，一份文档讲清。</p>
+      <div class="doc-meta">
+        <span class="accent">适用版本 v1.6.0+</span>
+        <span>62 项测试全绿</span>
+        <span>纯 Python 标准库</span>
+        <span>支持 .diff / .patch</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="container doc-layout">
+    <aside class="doc-toc" aria-label="文档目录">
+      <p class="doc-toc-title">本页目录</p>
+      <a href="#overview">1 · 生命周期</a>
+      <a href="#whitelist">2 · 路径白名单</a>
+      <a href="#diff">3 · Diff 规范</a>
+      <a href="#workflow">4 · 生成与验证</a>
+      <a href="#api">5 · 面板 API 契约</a>
+      <a href="#security">6 · 安全与兼容性</a>
+      <a href="#integration">7 · 集成级补丁</a>
+      <a href="#checklist">8 · 测试与验收</a>
+      <a href="#errors">9 · 常见错误</a>
+      <a href="#files">10 · 文件索引</a>
+    </aside>
+
+    <article class="doc-article">
+
+      <section class="doc-section" id="overview">
+        <h2>1. 补丁的两种形态与生命周期</h2>
+        <p>在线热补丁用于小范围改代码、加菜单、加静态资源；集成级补丁用于新增一整套能力，需要幂等迁移与逐字节回滚。</p>
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>类型</th><th>载体</th><th>用途</th><th>入口</th></tr></thead>
+            <tbody>
+              <tr><td><strong>在线热补丁</strong></td><td><code>prehook_upgrade/patches/*.diff</code> 或 <code>*.patch</code></td><td>小改动、随时从 GitHub 目录拉取应用</td><td>面板「GitHub 补丁中心」</td></tr>
+              <tr><td><strong>集成级补丁</strong></td><td><code>prehook_upgrade/apply_*_upgrade.py</code></td><td>新增 Mixin、数据表、守护挂钩、多文件协同</td><td><code>install.sh</code> 或 <code>_UPGRADE_CHAIN</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="doc-flow"><pre>开发者提交 .diff / .patch → GitHub prehook_upgrade/patches/
+        │
+        ▼  面板 list_online_patches()：只读列目录 + 下载正文 + 计算 sha256
+        ▼  preview_online_patch()：apply_patch_text(dry_run=True)，全文件预检
+        ▼  apply_online_patch()：校验 sha256 → 备份 → 落盘 → self-seal → 写日志
+        ▼  rollback_online_patch(backup_dir)：还原 backed/deleted，删除 created</pre></div>
+        <div class="doc-callout"><strong>首次使用门禁</strong>：所有联网方法先检查 <code>privacy_state()['accepted']</code>，未同意隐私协议返回 <code>need_privacy: True</code>；前端在同意前排队全部 <code>tg.api()</code> 业务请求。补丁列表与更新检查还要求 <code>online_enabled == True</code>。</div>
+      </section>
+
+      <section class="doc-section" id="whitelist">
+        <h2>2. 目标路径白名单（硬约束）</h2>
+        <p>补丁中的 <code>--- a/...</code> / <code>+++ b/...</code> 是<strong>相对宝塔插件目录 <code>/www/server/panel/plugin/tamper_guard/</code> 的路径</strong>，不是仓库根路径。<code>safe_target_path()</code> 依次校验：禁止空路径 / 以 <code>/</code> 开头 / 路径段含 <code>..</code> / 含 <code>\</code> 或 <code>:</code>；命中白名单；<code>abspath</code> 归一化后仍在插件目录内。</p>
+
+        <h3>精确允许（_ALLOWED_EXACT，14 项）</h3>
+        <div class="doc-pre"><code>tg_core.py, tamper_guard_main.py, tamper_daemon.py, index.html, tg_ctl.py,
+info.json, install.sh, uninstall.sh,
+prehook_panel_api.py, db_guard_panel_api.py, mail_notify_api.py, online_center_api.py,
+mail_notify.py, online_update.py</code></div>
+
+        <h3>前缀允许（_ALLOWED_PREFIX，7 项）</h3>
+        <div class="doc-pre"><code>static/    prehook_kit/    prehook/    db_guard/    rules/    tests/    docs/</code></div>
+
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>补丁路径</th><th>判定</th><th>原因</th></tr></thead>
+            <tbody>
+              <tr><td><code>tg_core.py</code></td><td>允许</td><td>命中精确白名单</td></tr>
+              <tr><td><code>static/js/online_probe.js</code></td><td>允许</td><td>命中 <code>static/</code></td></tr>
+              <tr><td><code>prehook_upgrade/online_update.py</code></td><td>拒绝</td><td>这是仓库路径，插件内对应 <code>online_update.py</code></td></tr>
+              <tr><td><code>../guard.db</code></td><td>拒绝</td><td>含 <code>..</code></td></tr>
+              <tr><td><code>/www/server/panel/data/config.json</code></td><td>拒绝</td><td>绝对路径 + 不在白名单</td></tr>
+              <tr><td><code>config.json</code></td><td>拒绝</td><td>受 HMAC 签名的本地配置，禁止补丁改写</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-section" id="diff">
+        <h2>3. Unified Diff 格式规范</h2>
+        <p><code>parse_unified_diff()</code> 是纯标准库实现，只认标准 unified diff 的最小子集；<code>diff --git</code> / <code>index</code> / <code>new file mode</code> / <code>Binary files</code> 等扩展头会被忽略，不产生效果。</p>
+        <div class="doc-pre"><code>--- a/&lt;插件内相对路径&gt;
++++ b/&lt;插件内相对路径&gt;
+@@ -old_start,old_count +new_start,new_count @@
+ 上下文行（行首恰好一个空格）
+-被删除的行
++新增的行
+ 上下文行</code></div>
+        <ul>
+          <li><strong>编码与行尾</strong>：UTF-8，统一 <code>\n</code>（解析器会归一化 <code>\r\n</code> / <code>\r</code>）。</li>
+          <li><strong>文件头</strong>：<code>--- a/...</code> 与 <code>+++ b/...</code> 必须相邻；<code>a/</code>、<code>b/</code> 前缀可选。</li>
+          <li><strong>新建文件</strong>：<code>--- /dev/null</code> + <code>+++ b/&lt;path&gt;</code> + <code>@@ -0,0 +1,N @@</code>。</li>
+          <li><strong>删除文件</strong>：<code>--- a/&lt;path&gt;</code> + <code>+++ /dev/null</code>。</li>
+          <li><strong>上下文建议 ≥ 3 行</strong>：hunk 定位按 exact → 全文偏移 → 忽略行首空白三级匹配，上下文越少越容易误命中。</li>
+        </ul>
+        <div class="doc-callout"><strong>原子性</strong>：<code>apply_file_patch()</code> 按倒序应用 hunk 避免行号漂移；<code>apply_patch_text()</code> 先在内存中对全部文件预检，任何一处失败整体返回 <code>ok: False</code> 且不写盘。</div>
+        <p><strong>不支持</strong>：二进制文件、文件重命名/复制、chmod 权限变更、行内条件判断、直接修改 SQLite 数据库文件。</p>
+      </section>
+
+      <section class="doc-section" id="workflow">
+        <h2>4. 生成、预检与回滚（可直接执行）</h2>
+        <h3>4.1 准备源码并生成 diff</h3>
+        <div class="doc-pre"><code>WORK=/tmp/tg_patch_dev
+rm -rf "$WORK" &amp;&amp; mkdir -p "$WORK"
+cp -r /www/server/panel/plugin/tamper_guard "$WORK/a"
+cp -r /www/server/panel/plugin/tamper_guard "$WORK/b"
+
+# 在 b 中修改后，生成标准 diff
+cd "$WORK" &amp;&amp; diff -u a/tg_core.py b/tg_core.py &gt; tg_core_fix.diff
+
+# 新建文件时把文件头改为 --- /dev/null
+diff -u a/static/js/online_probe.js b/static/js/online_probe.js \
+  | sed '1s|^--- a/|--- /dev/null|; 2s|^+++ b/|+++ b/|' &gt; online_probe.diff</code></div>
+
+        <p>新建文件的完整补丁示例：</p>
+        <div class="doc-pre"><code>--- /dev/null
++++ b/static/js/online_probe.js
+@@ -0,0 +1,3 @@
++window.tgOnlineProbe = function () {
++    return { ok: true, ts: Date.now() };
++};</code></div>
+
+        <h3>4.2 本地 dry_run / 应用 / 回滚演练</h3>
+        <div class="doc-pre"><code>import os, shutil, sys, tempfile
+sys.path.insert(0, 'prehook_upgrade')
+import online_update as ou
+
+tmp = tempfile.mkdtemp(prefix='tg_patch_check_')
+plugin = os.path.join(tmp, 'tamper_guard')
+shutil.copytree('tamper_guard', plugin)
+diff = open('/tmp/tg_patch_dev/online_probe.diff', encoding='utf-8').read()
+
+# 1) dry_run：只校验，不写盘
+r = ou.apply_patch_text(diff, plugin, dry_run=True)
+assert r['ok'], r['error']
+assert not os.path.exists(os.path.join(plugin, 'static/js/online_probe.js'))
+
+# 2) 正式应用
+r = ou.apply_patch_text(diff, plugin)
+assert r['ok'], r['error']
+print('applied:', r['changed'], 'backup:', r['backup_dir'])
+
+# 3) 回滚并核对
+ok, msg = ou.rollback_patch_backup(r['backup_dir'], plugin)
+assert ok, msg
+assert not os.path.exists(os.path.join(plugin, 'static/js/online_probe.js'))
+shutil.rmtree(tmp, ignore_errors=True)</code></div>
+
+        <h3>4.3 提交与公示</h3>
+        <div class="doc-pre"><code>mkdir -p prehook_upgrade/patches
+cp /tmp/tg_patch_dev/online_probe.diff prehook_upgrade/patches/20270102_online_probe.diff
+sha256sum prehook_upgrade/patches/20270102_online_probe.diff</code></div>
+        <p>命名建议 <code>YYYYMMDD_&lt;功能或编号&gt;.diff</code>；提交后面板「刷新列表」即可看到，把 SHA256 发给使用者在应用时填入校验。</p>
+      </section>
+
+      <section class="doc-section" id="api">
+        <h2>5. 面板 API 契约</h2>
+        <p>全部方法在 <code>OnlineCenterApiMixin</code>（<code>prehook_upgrade/api/online_center_api.py</code>），统一返回 <code>{'status': bool, 'msg': str, ...}</code>。</p>
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>方法</th><th>关键入参</th><th>返回要点</th></tr></thead>
+            <tbody>
+              <tr><td><code>get_privacy_state</code></td><td>无</td><td><code>accepted / need_accept / version / title / text</code></td></tr>
+              <tr><td><code>accept_privacy</code></td><td><code>version</code>（须为 <code>1.0</code>）</td><td>写 <code>meta</code> 表并追加 <code>privacy_accept</code> 审计</td></tr>
+              <tr><td><code>get_online_config</code></td><td>无</td><td>配置（不含 Token 密文，含 <code>has_token</code>）、<code>privacy</code>、<code>stats</code></td></tr>
+              <tr><td><code>save_online_config</code></td><td><code>online_enabled / online_repo / online_branch / online_patch_dir / online_token / clear_token</code></td><td>校验仓库与路径；Token 机器密钥加密；写 <code>config_change</code> 审计</td></tr>
+              <tr><td><code>list_online_patches</code></td><td>无</td><td><code>patches[]</code> 含 <code>name / path / sha / size / sha256 / download_url / preview</code>，不含 <code>content</code></td></tr>
+              <tr><td><code>preview_online_patch</code></td><td><code>content</code> 或 <code>path</code></td><td><code>changed[]</code> 与 <code>preview</code>（前 8000 字符）</td></tr>
+              <tr><td><code>apply_online_patch</code></td><td><code>name / path / content / sha256 / dry_run</code></td><td><code>changed[] / backup_dir</code>；<code>sha256</code> 不匹配直接拒绝</td></tr>
+              <tr><td><code>rollback_online_patch</code></td><td><code>backup_dir</code></td><td>还原并 <code>self-seal</code></td></tr>
+              <tr><td><code>check_online_update</code></td><td>无</td><td>Release 优先，回退分支最新提交；<code>update_available / ref / remote_sha</code></td></tr>
+              <tr><td><code>do_online_update</code></td><td><code>dry_run / restart</code></td><td><code>backup_path / ref / msg</code></td></tr>
+              <tr><td><code>rollback_online_update</code></td><td><code>backup_path</code></td><td>备份必须在 <code>DATA_DIR/backups/</code> 下</td></tr>
+              <tr><td><code>get_online_logs</code></td><td><code>type / page / size</code>（≤200）</td><td><code>total / logs[]</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>默认配置</strong>：<code>online_enabled=True</code>、<code>online_repo='ikkjz/tamper-guard'</code>、<code>online_branch='main'</code>、<code>online_patch_dir='prehook_upgrade/patches'</code>、<code>online_auto_check=False</code>。</p>
+        <p><strong>Token 加密</strong>：<code>v1:</code> + Base64(<code>nonce[16] + tag[16] + ciphertext</code>)，HMAC-SHA256 域分离 <code>tg-online-enc-v1</code> / <code>tg-online-mac-v1</code>，密钥来自 <code>tg_core.read_key()</code>；面板接口永不回传明文或密文。</p>
+        <p><strong>增量表（只增不删）</strong>：<code>meta</code>（<code>privacy_consent_version</code> / <code>privacy_consent_at</code> / <code>online_last_known_sha</code>）、<code>online_patch_logs</code>（<code>action = dry_run / apply / rollback</code>）、<code>online_update_logs</code>（<code>action = update / rollback</code>）。</p>
+      </section>
+
+      <section class="doc-section" id="security">
+        <h2>6. 安全与兼容性规范</h2>
+        <ol>
+          <li><strong>自检封存（self-seal）</strong>：<code>SELF_FILES</code> 包含 <code>tamper_guard_main.py</code>、<code>tg_core.py</code>、<code>tamper_daemon.py</code>、<code>index.html</code>、<code>info.json</code>、<code>static/js/main.js</code> 等。面板应用补丁会自动重做 <code>self-seal</code>；手工改文件则必须执行 <code>python3 tg_ctl.py self-seal</code>，否则守护会报篡改并触发恢复。</li>
+          <li><strong>备份与回滚</strong>：热补丁备份在 <code>&lt;插件目录&gt;/../tamper_guard_online_patch_backup_&lt;时间戳&gt;/</code>，附 <code>tg_manifest.json</code> 记录 <code>backed</code>（被覆盖原文件）、<code>created</code>（补丁新建）、<code>deleted</code>（补丁删除）；回滚先还原 <code>backed</code> / <code>deleted</code>，再删除 <code>created</code>，兼容旧格式备份。在线更新备份在 <code>DATA_DIR/backups/online_update_&lt;时间戳&gt;.tar.gz</code>。</li>
+          <li><strong>数据库变更只增不删</strong>：一律 <code>CREATE TABLE IF NOT EXISTS</code> / 检查 <code>PRAGMA table_info</code> 后 <code>ALTER TABLE ADD COLUMN</code>，异常不得阻断原库初始化。</li>
+          <li><strong>幂等与版本前置</strong>：unified diff 没有幂等能力，重复应用会报 <code>hunk 上下文不匹配</code>。热补丁按一次性变迁设计，文件名带日期/版本；跨版本、需条件执行或可重复运行的逻辑写成集成脚本。</li>
+          <li><strong>不改签名配置与数据文件</strong>：<code>config.json</code> 受 HMAC 保护，<code>guard.db</code> 为运行时数据，均不在白名单；配置变更走面板 API，数据变更走迁移脚本。</li>
+          <li><strong>凭证与敏感信息</strong>：补丁正文会参与 SHA256 计算与日志预览，禁止写入密码、Token、私钥与客户数据。</li>
+          <li><strong>静态资源路径</strong>：面板真实映射是 <code>/tamper_guard/static/js/&lt;file&gt;</code> 与 <code>/tamper_guard/static/css/&lt;file&gt;</code>，不是 <code>/tamper_guard/prehook_upgrade/...</code>。</li>
+          <li><strong>语法校验</strong>：含 <code>.py</code> 用 <code>ast.parse()</code>，含 <code>.js</code> 用 <code>node --check</code>，含 <code>.html</code> 检查菜单锚点与标签闭合。</li>
+        </ol>
+      </section>
+
+      <section class="doc-section" id="integration">
+        <h2>7. 集成级补丁（apply_*_upgrade.py）</h2>
+        <p>新增 Mixin、守护挂钩、多文件协同或复杂迁移时，写独立集成脚本而不是热补丁：</p>
+        <ul>
+          <li>文件名 <code>prehook_upgrade/apply_&lt;feature&gt;_upgrade.py</code>；必须支持 <code>--target</code>、<code>--dry-run</code>、<code>--rollback &lt;备份目录&gt;</code>。</li>
+          <li>修改前备份到 <code>&lt;插件目录&gt;/../tamper_guard_&lt;feature&gt;_backup_&lt;时间戳&gt;/</code>，文件名加 <code>.orig</code>；回滚按 <code>.orig</code> 逐字节还原。</li>
+          <li>新 API 写成 <code>XxxApiMixin</code>，用锚点替换追加到 <code>tamper_guard_main</code> 继承链末尾，<code>ast.parse()</code> 通过后才落盘；参考 <code>apply_online_upgrade.py:transform_main()</code>。</li>
+          <li>新菜单找 <code>data-tab="mail"</code> / <code>"dbg"</code> / <code>"prehook"</code> 等锚点插入 <code>&lt;p data-tab="new" onclick="tg.tab('new')"&gt;</code>，并插入 <code>/tamper_guard/static/css/new.css</code> 与 <code>/tamper_guard/static/js/new.js</code>。</li>
+          <li>所有补丁集成完成后统一执行 <code>tg_ctl.py self-seal</code>。</li>
+          <li>接入 <code>install.sh</code>：新增 <code>WITH_&lt;FEATURE&gt;</code> 开关与 <code>&lt;feature&gt;-only</code> / <code>no-&lt;feature&gt;</code> / <code>rollback-&lt;feature&gt;</code> 参数，按逆序回滚。</li>
+          <li>接入在线更新链：把脚本名追加到 <code>_UPGRADE_CHAIN</code>（当前 <code>apply_upgrade.py → apply_dbg_upgrade.py → apply_mail_upgrade.py → apply_online_upgrade.py</code>），顺序不能颠倒。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="checklist">
+        <h2>8. 测试与验收清单</h2>
+        <div class="doc-pre"><code># 全套单元测试（62 项，含在线补丁解析/应用/新建与删除文件回滚）
+python -m pytest prehook_upgrade/tests -q
+python -m unittest discover -s prehook_upgrade/tests -q
+
+# 安装脚本语法与集成脚本预检
+bash -n install.sh
+python3 prehook_upgrade/apply_online_upgrade.py \
+  --target /www/server/panel/plugin/tamper_guard --dry-run</code></div>
+        <ul class="doc-checklist">
+          <li>补丁只含 <code>.diff</code> / <code>.patch</code>，放 <code>prehook_upgrade/patches/</code>，UTF-8 + <code>\n</code></li>
+          <li>所有 <code>--- a/</code> / <code>+++ b/</code> 落在白名单内，无 <code>..</code> 与绝对路径</li>
+          <li><code>preview_online_patch</code> 通过，<code>changed[]</code> 与预期一致</li>
+          <li><code>apply_online_patch</code> 成功并生成 <code>backup_dir</code>，日志有 <code>apply</code> 记录</li>
+          <li><code>rollback_online_patch</code> 逐字节还原，<code>self-seal</code> 返回 OK</li>
+          <li><code>.py</code> 通过 <code>ast.parse()</code>，<code>.js</code> 通过 <code>node --check</code></li>
+          <li>公示补丁 SHA256，使用者应用时填入校验</li>
+          <li>若动了 <code>SELF_FILES</code>，确认 <code>self-seal</code> 已更新且守护未误报</li>
+          <li>若含数据库变更，确认只增表/字段且重复执行不报错</li>
+          <li>集成级补丁已同步 <code>_UPGRADE_CHAIN</code> 与 <code>install.sh</code></li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="errors">
+        <h2>9. 常见错误对照表</h2>
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>报错</th><th>原因</th><th>处理</th></tr></thead>
+            <tbody>
+              <tr><td><code>补丁中没有可识别的 unified diff 内容</code></td><td>缺少相邻的 <code>--- </code> / <code>+++ </code> 头</td><td>用 <code>diff -u</code> 重新生成</td></tr>
+              <tr><td><code>补丁目标不在允许修改的白名单内</code></td><td>写成仓库路径或改了配置/数据文件</td><td>改为插件内相对路径；受保护文件走集成脚本或 API</td></tr>
+              <tr><td><code>非法路径（禁止目录穿越或绝对路径）</code></td><td>含 <code>..</code>、以 <code>/</code> 开头、含 <code>\</code> 或 <code>:</code></td><td>使用正斜杠相对路径</td></tr>
+              <tr><td><code>hunk 上下文不匹配（起始行 N）</code></td><td>目标文件版本与生成补丁时不一致</td><td>按目标服务器当前文件重生成，增加上下文行数</td></tr>
+              <tr><td><code>目标文件不存在</code></td><td>新建文件少了 <code>--- /dev/null</code></td><td>文件头改为 <code>--- /dev/null</code> + <code>+++ b/&lt;path&gt;</code></td></tr>
+              <tr><td><code>补丁 SHA256 校验不通过</code></td><td>远端内容已更新或传错哈希</td><td>刷新列表取最新 <code>sha256</code> 后应用</td></tr>
+              <tr><td><code>请先阅读并同意隐私协议</code></td><td>首次使用未同意</td><td>在面板弹窗同意后重试</td></tr>
+              <tr><td><code>补丁目录不存在或不是目录</code></td><td><code>online_patch_dir</code> 或分支配错</td><td>核对默认目录与 <code>main</code> 分支</td></tr>
+              <tr><td><code>GitHub 请求失败 HTTP 403</code></td><td>匿名限流或私有仓库缺 Token</td><td>在配置中填入只读 Token（加密保存）</td></tr>
+              <tr><td><code>self-seal</code> 后守护仍报篡改</td><td>改了 <code>SELF_FILES</code> 未重封存</td><td>执行 <code>python3 tg_ctl.py self-seal</code> 并重启守护</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="doc-section" id="files">
+        <h2>10. 相关文件索引</h2>
+        <div class="doc-table-wrap">
+          <table class="doc-table">
+            <thead><tr><th>文件</th><th>作用</th></tr></thead>
+            <tbody>
+              <tr><td><code>prehook_upgrade/online_update.py</code></td><td>白名单、diff 解析/应用/回滚、GitHub 客户端、在线更新、隐私协议、Token 加密</td></tr>
+              <tr><td><code>prehook_upgrade/api/online_center_api.py</code></td><td>面板 12 个 API 方法与隐私门禁</td></tr>
+              <tr><td><code>prehook_upgrade/frontend/online.js</code></td><td>隐私弹窗、补丁中心、在线更新、操作日志 UI</td></tr>
+              <tr><td><code>prehook_upgrade/tests/test_online_center.py</code></td><td>在线中心单元测试与模拟 GitHub API</td></tr>
+              <tr><td><code>prehook_upgrade/patches/*.diff</code></td><td>仓库内已有补丁样例（多 hunk、菜单插入、守护挂钩）</td></tr>
+              <tr><td><code>prehook_upgrade/apply_online_upgrade.py</code></td><td>集成脚本标准写法参考</td></tr>
+              <tr><td><code>docs/patch-development.md</code></td><td>本页对应的 Markdown 源文件</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="doc-links">
+          <a class="doc-link-card" href="https://github.com/ikkjz/tamper-guard/blob/main/docs/patch-development.md" target="_blank" rel="noopener"><strong>Markdown 原文 ↗</strong><span>在 GitHub 查看与复制完整开发文档</span></a>
+          <a class="doc-link-card" href="index.html#online"><strong>返回在线更新专区 →</strong><span>查看面板真实界面与隐私协议门禁实拍</span></a>
+        </div>
+      </section>
+
+    </article>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom">
+        <span>© 2027 Tamper Guard. 专注 Linux 服务器文件安全。</span>
+        <span><a href="index.html#top">返回首页</a> · 适用环境：Linux · 宝塔面板 · Python 3.7+</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+  (function () {
+    var nav = document.getElementById('topNav');
+    var menuBtn = document.getElementById('menuBtn');
+    var navLinks = document.getElementById('navLinks');
+    if (menuBtn && navLinks) {
+      menuBtn.addEventListener('click', function () {
+        var isOpen = navLinks.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      navLinks.addEventListener('click', function (e) {
+        if (e.target.tagName === 'A') {
+          navLinks.classList.remove('open');
+          menuBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+    window.addEventListener('scroll', function () {
+      if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
+    }, { passive: true });
+    var links = Array.prototype.slice.call(document.querySelectorAll('.doc-toc a'));
+    var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+    function syncToc() {
+      var y = window.scrollY + 140, idx = 0;
+      for (var i = 0; i < sections.length; i++) {
+        if (sections[i] && sections[i].offsetTop <= y) idx = i;
+      }
+      links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+    }
+    window.addEventListener('scroll', syncToc, { passive: true });
+    syncToc();
+  })();
+  </script>
+</body>
+</html>

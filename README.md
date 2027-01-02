@@ -13,9 +13,9 @@
 [![MySQL / PostgreSQL](https://img.shields.io/badge/database-MySQL%20%2F%20PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)](#dbguard)
 [![Mail Alert](https://img.shields.io/badge/alert-SMTP%20Mail-2563eb?style=flat-square&logo=gmail&logoColor=white)](#mail)
 [![Online Center](https://img.shields.io/badge/online-GitHub%20Patch%20%2F%20Update-7c3aed?style=flat-square&logo=githubactions&logoColor=white)](#online)
-[![Tests](https://img.shields.io/badge/tests-61%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
+[![Tests](https://img.shields.io/badge/tests-62%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
 
-[功能特性](#features) · [数据库防护](#dbguard) · [邮件提醒](#mail) · [在线更新与补丁](#online) · [架构原理](#architecture) · [快速安装](#quickstart) · [效果预览](#screenshots) · [前置拦截手册](prehook_upgrade/README.md)
+[功能特性](#features) · [数据库防护](#dbguard) · [邮件提醒](#mail) · [在线更新与补丁](#online) · [架构原理](#architecture) · [快速安装](#quickstart) · [效果预览](#screenshots) · [前置拦截手册](prehook_upgrade/README.md) · [补丁开发文档](docs/patch-development.md)
 
 </div>
 
@@ -175,6 +175,8 @@ sudo bash install.sh --no-online
 
 > [!TIP]
 > **离线使用完全不受影响**：在线中心只读访问 GitHub，可随时在面板关闭「启用在线功能」；即使不装在线模块，前置拦截、数据库防篡改与邮件提醒照常运行。GitHub Token 使用本机机器密钥 Encrypt-then-MAC 加密存 `online_token_enc`（随 `config.json` 受 HMAC 签名保护），接口只返回 `has_token`，绝不回传明文或密文。
+>
+> **想自己写补丁？** 见 [补丁开发文档](docs/patch-development.md)（[在线阅读版](https://ikkjz.github.io/tamper-guard/developers.html)）：包含路径白名单、unified diff 格式规范、生成与预检命令、面板 API 契约、集成级补丁规范与错误排查表。
 
 <a id="architecture"></a>
 
@@ -341,7 +343,7 @@ python3 prehook_upgrade/tests/check_c_syntax.py
 </details>
 
 > [!NOTE]
-> **当前验证状态**：**61 项 pytest/unittest 测试全绿**（含用真实 socket 假 MySQL / PG 服务端验证「被拦截 SQL 后端零字节收到、同连接后续正常 SQL 不受影响、PG 扩展协议 skip-until-Sync 状态对齐」的协议级穿透测试、真实本地 SMTP 假服务器收信验证，以及在线补丁解析/应用/回滚/路径白名单/GitHub 客户端模拟/隐私协议与全栈四层集成回滚测试）、C 源码语法检查、前置/数据库/邮件/在线四层补丁安装/幂等/逐字节回滚验证、Playwright 浏览器各模块零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截、真实 MySQL/PG 实例联调、真实 SMTP 发信与私有仓库 Token 请求需在目标 Linux 上完成真机验收。
+> **当前验证状态**：**62 项 pytest/unittest 测试全绿**（含用真实 socket 假 MySQL / PG 服务端验证「被拦截 SQL 后端零字节收到、同连接后续正常 SQL 不受影响、PG 扩展协议 skip-until-Sync 状态对齐」的协议级穿透测试、真实本地 SMTP 假服务器收信验证，以及在线补丁解析/应用/回滚/路径白名单/GitHub 客户端模拟/隐私协议与全栈四层集成回滚测试）、C 源码语法检查、前置/数据库/邮件/在线四层补丁安装/幂等/逐字节回滚验证、Playwright 浏览器各模块零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截、真实 MySQL/PG 实例联调、真实 SMTP 发信与私有仓库 Token 请求需在目标 Linux 上完成真机验收。
 
 <a id="screenshots"></a>
 

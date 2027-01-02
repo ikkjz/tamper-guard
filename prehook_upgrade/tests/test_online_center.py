@@ -147,6 +147,23 @@ class OnlineCenterTests(unittest.TestCase):
         self.assertNotIn('"old": 1', open(p, encoding='utf-8').read())
         self.assertEqual(open(os.path.join(self.plugin, 'static/js/online_probe.js'), encoding='utf-8').read(),
                          'window.probe = 1;\n')
+        ok, msg = ou.rollback_patch_backup(r['backup_dir'], self.plugin)
+        self.assertTrue(ok, msg)
+        self.assertEqual(open(p, encoding='utf-8').read(), orig)
+        self.assertFalse(os.path.exists(os.path.join(self.plugin, 'static/js/online_probe.js')))
+
+    def test_delete_file_rollback(self):
+        probe = os.path.join(self.plugin, 'static/js/obsolete.js')
+        with open(probe, 'w', encoding='utf-8') as f:
+            f.write('window.obsolete = 1;\n')
+        diff = ('--- a/static/js/obsolete.js\n+++ /dev/null\n'
+                '@@ -1,1 +0,0 @@\n-window.obsolete = 1;\n')
+        r = ou.apply_patch_text(diff, self.plugin)
+        self.assertTrue(r['ok'], r['error'])
+        self.assertFalse(os.path.exists(probe))
+        ok, msg = ou.rollback_patch_backup(r['backup_dir'], self.plugin)
+        self.assertTrue(ok, msg)
+        self.assertEqual(open(probe, encoding='utf-8').read(), 'window.obsolete = 1;\n')
 
     def test_path_traversal_and_whitelist_rejection(self):
         bad = ('--- a/../../etc/passwd\n+++ b/../../etc/passwd\n'
