@@ -2,25 +2,25 @@
 
 # 🛡️ Tamper Guard
 
-### 在文件落地之前，拒绝篡改。
+### 在文件与数据落地之前，拒绝篡改。
 
-**Linux 服务器防篡改插件 · 事后自动恢复 + eBPF / AppArmor 前置拦截双引擎**
+**Linux 服务器防篡改插件 · eBPF / AppArmor 前置拦截 + 事后自动恢复 + MySQL / PostgreSQL 数据库防篡改**
 
-[![Version](https://img.shields.io/badge/version-1.4.0-20a53a?style=flat-square&logo=github)](https://github.com/ikkjz/tamper-guard)
+[![Version](https://img.shields.io/badge/version-1.5.0-20a53a?style=flat-square&logo=github)](https://github.com/ikkjz/tamper-guard)
 [![Python](https://img.shields.io/badge/python-3.7%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux-000000?style=flat-square&logo=linux&logoColor=white)](https://github.com/ikkjz/tamper-guard)
 [![eBPF](https://img.shields.io/badge/prehook-eBPF%20BPF%20LSM-fb8c00?style=flat-square&logo=ebpf)](prehook_upgrade/ebpf/tg_prehook.bpf.c)
-[![AppArmor](https://img.shields.io/badge/fallback-AppArmor-7b1fa2?style=flat-square)](prehook_upgrade/backend/apparmor_gen.py)
-[![Tests](https://img.shields.io/badge/prehook_tests-28%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/test_prehook.py)
+[![MySQL / PostgreSQL](https://img.shields.io/badge/database-MySQL%20%2F%20PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)](#dbguard)
+[![Tests](https://img.shields.io/badge/tests-48%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
 
-[功能特性](#features) · [架构原理](#architecture) · [快速集成](#quickstart) · [效果预览](#screenshots) · [测试](#testing) · [前置拦截详细手册](prehook_upgrade/README.md)
+[功能特性](#features) · [数据库防护](#dbguard) · [架构原理](#architecture) · [快速安装](#quickstart) · [效果预览](#screenshots) · [前置拦截手册](prehook_upgrade/README.md)
 
 </div>
 
 ---
 
-> [!IMPORTANT]
-> **职责边界**：本模块专注 **文件系统层面** 的非法修改防护，不处理存储在数据库内部的网页内容篡改，也不替代 WAF 对 HTTP 攻击入口的拦截。
+> [!NOTE]
+> **防护边界**：文件系统层负责非法写入/删除/改权防护；数据库层负责 **SQL 注入型篡改事中阻断**（SQL 防火墙代理）与 **数据行/账号权限/表结构的事后基线恢复**；HTTP 入口拦截仍建议配合 WAF 使用。
 
 ## ✨ 为什么需要前置拦截？
 
@@ -80,6 +80,28 @@
     </td>
   </tr>
 </table>
+
+<a id="dbguard"></a>
+
+## 🛡️ MySQL / PostgreSQL 数据库防篡改（新增）
+
+把「存在数据库里的网页内容」也纳入防护，采用**事中 SQL 防火墙 + 事后行级基线恢复**双层架构，只增表、不改原插件基线表：
+
+| 层级 | 机制 | 解决什么问题 | 关键特性 |
+| --- | --- | --- | --- |
+| **第一层 · 事中阻断** | **SQL 防火墙透明协议代理**（纯 Python 标准库实现 MySQL / PG 线协议） | SQL 注入写 Webshell（`INTO OUTFILE`）、`xp_cmdshell`/`COPY PROGRAM`、无 `WHERE` 删改全表、`DROP TABLE`、`TRUNCATE`、改权限加账号 | 默认只监听 `127.0.0.1`（MySQL `:13306`、PG `:15432`）；**认证握手透传，代理零密码接触**；被拦截语句**不向后端数据库发送一个字节**，直接回原厂 `ERR 1142` / SQLSTATE `42501`；支持 `COM_STMT_PREPARE` 与 PG 扩展协议 Parse 拦截；分词器防 `/*!...*/` 可执行注释与大小写绕过，不误杀字符串里的正常文本 |
+| **第二层 · 事后兜底** | **基线快照巡检 + 自动恢复**（支持直接连 3306/5432 的流量兜底） | 绕过代理直连原端口改库、篡改核心配置行、删除核心数据、越权加账号、改触发器/存储过程 | 3 种粒度：`table` 行级（**主键白名单 + 受限 WHERE 过滤**，新订单/新业务行绝不误报不误删）、`account` 账号权限（只恢复权限差异，**绝不自动 DROP USER**）、`object` 结构/触发器摘要；模式可选 `monitor`（只告警不改库，同差异 10 分钟去重）/ `restore`（参数化 UPSERT 恢复篡改与被删行）/ `strict_rows`（默认仍不开自动删新增行）；快照 gzip 落盘 + HMAC 验签，防快照本身被篡改；内容挂马暗链采用**相对基线差量扫描**，不误报原有代码文本 |
+
+> [!TIP]
+> **零风险接入与秒级逃生**：业务只需把数据库连接地址从 `127.0.0.1:3306`（或 `5432`）改为 `127.0.0.1:13306`（或 `:15432`）即可享受事中零窗口阻断；代理进程异常或想临时排查时，**把端口改回原端口立即回退直连**，无需停库、无需改表结构。也可直接从宝塔已建数据库列表一键导入连接信息（密码在服务端用机器密钥加密存储，接口绝不回传明文）。
+
+```bash
+# 只给已有防篡改插件加数据库防篡改（不打 eBPF / 前置补丁）
+sudo bash install.sh --dbg-only
+
+# 一键回滚数据库防篡改（恢复被改的 3 个原文件、清理新增文件并重新自检封存）
+sudo bash install.sh --rollback-dbg
+```
 
 <a id="architecture"></a>
 
@@ -149,17 +171,20 @@ curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh 
 这一条命令会自动完成：
 
 1. 检测宝塔面板路径与 Python 解释器，下载源码包；**未装插件则全新安装，已装则自动备份并增量升级**（不覆盖数据目录的基线、数据库与 `config.json`）。
-2. 集成前置拦截补丁与数据库迁移（若之前已打过补丁则自动识别，只刷新文件，不重复打 diff）。
-3. 通过 `apt-get` / `dnf` / `yum` 安装缺失的 eBPF 编译依赖并编译 `tg_prehook.bpf.o` 与 loader，**再跑 `loader check` 内核真加载自检**。
-4. 正确执行 `self-seal` 自检封存（在补丁之后封存，避免误报篡改），启动或重启 `tamper_guard` 守护进程。
+2. 集成前置拦截补丁、数据库防篡改模块与增量数据库迁移（幂等识别，已打过补丁不重复打 diff），并把 `prehook.js/css`、`dbg.js/css` 放入宝塔真实静态目录 `static/js` 与 `static/css`。
+3. 通过 `apt-get` / `dnf` / `yum` 安装缺失的 eBPF 编译依赖并编译 `tg_prehook.bpf.o` 与 loader，**再跑 `loader check` 内核真加载自检**；尽力安装 MySQL 巡检驱动 `pymysql`（PG 驱动 `psycopg2`/`psycopg` 也可在面板一键安装）。
+4. 正确执行 `self-seal` 自检封存（在所有补丁之后封存，避免误报篡改），启动或重启 `tamper_guard` 守护进程。
 5. 编译或内核挂载自检失败时**不会中断安装**——自动降级到 AppArmor 或原事后恢复模式，并在面板横幅提示原因。
 
 **常用参数与回滚**（管道执行时用 `sudo bash -s -- <参数>` 传递）：
 
 | 参数 | 作用 |
 | --- | --- |
-| `--prehook-only` | 只给服务器上已有的防篡改插件打前置拦截补丁，不动其它文件 |
-| `--rollback-prehook` | **一键回滚**最近一次前置补丁（自动恢复 4 个原文件、重新自检封存并重启守护） |
+| 默认（无参数） | 全量安装：原插件 + 前置拦截 + **MySQL/PG 数据库防篡改** |
+| `--prehook-only` | 只打文件前置拦截补丁（不含数据库防篡改） |
+| `--dbg-only` | 只打 **MySQL/PG 数据库防篡改**（跳过 eBPF 编译与前置补丁，适合内核 < 5.7 的服务器） |
+| `--no-dbg` | 全量安装但跳过数据库防篡改模块 |
+| `--rollback-prehook` / `--rollback-dbg` | 分别**一键回滚**最近一次前置补丁 / 数据库防篡改补丁（恢复原文件、重新自检封存并重启守护） |
 | `--no-ebpf` / `--no-deps` | 跳过 eBPF 编译 / 不自动安装编译依赖（快速安装，稍后可补编译） |
 | `--no-pip` | 不安装 yara/blake3/psutil 等可选加速库（纯标准库运行） |
 | `--panel-dir <路径>` / `--data-dir <路径>` | 自定义宝塔根目录或数据目录（默认 `/www/server/panel` 与 `/www/server/tamper_guard`） |
@@ -181,7 +206,16 @@ cd tamper-guard
 sudo bash install.sh
 ```
 
-安装完成后进入宝塔面板 → **服务器防篡改 → 前置拦截模式**，顶部状态条会显示当前生效后端（`eBPF BPF LSM` / `AppArmor` / `已回退事后恢复`）及原因。
+安装完成后进入宝塔面板 → **服务器防篡改**：
+- **前置拦截模式**：顶部状态条显示当前生效后端（`eBPF BPF LSM` / `AppArmor` / `已回退事后恢复`）及原因。
+- **数据库防篡改**：先在「实例与 SQL 代理」添加或一键导入 MySQL / PG 数据库（可在线安装驱动、测试连接、开启代理），再在「基线策略与恢复」对核心表建立行级快照。
+
+如需单独给已有插件集成数据库防篡改（同样支持 `--dry-run` 与 `--rollback`）：
+
+```bash
+python3 prehook_upgrade/apply_dbg_upgrade.py --target /www/server/panel/plugin/tamper_guard --dry-run
+python3 prehook_upgrade/apply_dbg_upgrade.py --target /www/server/panel/plugin/tamper_guard
+```
 
 <details>
 <summary><b>🔧 展开查看：方式三 apply_upgrade.py 分步集成 / git apply / 离线验证</b></summary>
@@ -225,7 +259,7 @@ python3 prehook_upgrade/tests/check_c_syntax.py
 </details>
 
 > [!NOTE]
-> **当前验证状态**：28 项 pytest/unittest 测试、C 源码语法检查、4 个补丁在真实插件副本试打、`apply_upgrade.py` 安装/回滚逐字节还原、Playwright 浏览器 6 子页零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截需在目标 Linux 上按 [README 10.1~10.10](prehook_upgrade/README.md) 完成真机验收。
+> **当前验证状态**：**48 项 pytest/unittest 测试全绿**（含用真实 socket 假 MySQL / PG 服务端验证「被拦截 SQL 后端零字节收到、同连接后续正常 SQL 不受影响、PG 扩展协议 skip-until-Sync 状态对齐」的协议级穿透测试）、C 源码语法检查、前置与数据库补丁安装/幂等/逐字节回滚验证、Playwright 浏览器双模块各 6 子页零报错均已通过。BPF 字节码编译与真实内核 EPERM 拦截、真实 MySQL/PG 实例联调需在目标 Linux 上完成真机验收。
 
 <a id="screenshots"></a>
 
@@ -244,6 +278,14 @@ python3 prehook_upgrade/tests/check_c_syntax.py
     <td width="50%" align="center"><b>⏱️ 临时放行任务倒计时</b><br><img src="prehook_upgrade/screenshots/ph_windows.png" alt="临时放行任务"></td>
     <td width="50%" align="center"><b>📜 拦截日志与恢复日志分离</b><br><img src="prehook_upgrade/screenshots/ph_logs.png" alt="拦截日志"></td>
   </tr>
+  <tr>
+    <td width="50%" align="center"><b>🗄️ 数据库防护统计看板</b><br><img src="prehook_upgrade/screenshots/dbg_board.png" alt="数据库防护看板"></td>
+    <td width="50%" align="center"><b>🔌 数据库实例与 SQL 代理接入</b><br><img src="prehook_upgrade/screenshots/dbg_sources.png" alt="数据库实例与代理"></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>🧬 行级基线策略与白名单保护</b><br><img src="prehook_upgrade/screenshots/dbg_policies.png" alt="数据库基线策略"></td>
+    <td width="50%" align="center"><b>🧪 SQL 攻击矩阵与单条语句测试</b><br><img src="prehook_upgrade/screenshots/dbg_sim.png" alt="SQL 模拟攻击测试"></td>
+  </tr>
 </table>
 
 <details>
@@ -257,16 +299,19 @@ tamper-guard/
 │   ├── tamper_daemon.py          # 常驻守护进程
 │   ├── tamper_guard_main.py      # 面板插件入口
 │   └── README.md                 # 原插件详细文档
-├── prehook_upgrade/              # 🆕 前置拦截可集成片段包
-│   ├── db/                       # 增量 SQL 与幂等迁移脚本
+├── prehook_upgrade/              # 🆕 可集成升级片段包（前置拦截 + 数据库防篡改）
+│   ├── db_guard/                 # 🆕 SQL 防火墙分词判定、MySQL/PG 协议代理、基线快照恢复引擎、守护桥接
+│   ├── db/                       # 前置拦截增量 SQL 与幂等迁移脚本
 │   ├── policy/judge.py           # 五阶段判定引擎
 │   ├── ebpf/                     # BPF LSM C 源码、loader.c、编译脚本
 │   ├── backend/                  # 环境检测、AppArmor 生成、守护桥接
-│   ├── api/                      # API.md 与 20 接口 Mixin 片段
-│   ├── frontend/                 # prehook.js / prehook.css / 可离线打开的 preview.html
-│   ├── patches/                  # 4 个最小集成 unified diff
-│   ├── apply_upgrade.py          # 一键安装 / 预检 / 回滚脚本
+│   ├── api/                      # 前置 20 接口 Mixin + db_guard_panel_api.py 数据库接口
+│   ├── frontend/                 # prehook.js/css、dbg.js/css 与两个离线可打开的预览页
+│   ├── patches/                  # 最小集成 unified diff（已修正为 static/js、static/css 真实路径）
+│   ├── apply_upgrade.py          # 前置拦截安装 / 预检 / 回滚脚本
+│   ├── apply_dbg_upgrade.py      # 🆕 数据库防篡改独立安装 / 预检 / 回滚脚本
 │   └── README.md                 # 完整设计、边界与真机验收清单
+├── website/                      # 🆕 OpenAI 风格产品官网静态源码（含数据库防护专区）
 ├── docs/
 │   └── prehook-upgrade-delivery.md  # 按交付优先级编排的全量合并文档（附 SHA256）
 └── README.md
@@ -282,15 +327,17 @@ tamper-guard/
 python3 -m pytest tamper_guard/tests prehook_upgrade/tests
 ```
 
-前端可离线预览：直接用浏览器打开 [`prehook_upgrade/frontend/preview.html`](prehook_upgrade/frontend/preview.html)（内嵌模拟数据，无需宝塔环境即可体验全部子页与交互）。
+前端可离线预览（内嵌模拟数据，无需宝塔环境即可体验全部子页与交互）：
+- 前置拦截：[prehook_upgrade/frontend/preview.html](prehook_upgrade/frontend/preview.html)
+- 数据库防篡改：[prehook_upgrade/frontend/preview_db_guard.html](prehook_upgrade/frontend/preview_db_guard.html)
 
 ## 🗺️ Roadmap
 
 - [x] 事后恢复模式 + 哈希基线 + Webshell 双引擎查杀 + HMAC 审计链（v1.4.0）
 - [x] 前置拦截模式：eBPF BPF LSM 9 钩子 + AppArmor 次选 + 自动检测回退
 - [x] 目录独立规则 / 9 类动作 / 后缀过滤 / 5 类通配符白名单 / 单调时钟临时放行
-- [x] 面板新页面（看板、白名单、放行、日志导出、模拟攻击测试）与一键集成脚本
 - [x] 一键安装脚本 `install.sh`（远程 curl 安装 / 增量升级 / 一键回滚 / eBPF 自动编译自检）
+- [x] MySQL / PostgreSQL 数据库防篡改：SQL 防火墙透明协议代理 + 行级/账号/结构基线快照恢复
 - [ ] 多发行版内核 CI 编译矩阵（Ubuntu / Debian / CentOS Stream）
 - [ ] 真机压测基准报告（BPF LSM 对高并发 I/O 的性能开销）
 

@@ -12,6 +12,6 @@
          </div>
      </div>
  </div>
-+<link rel="stylesheet" href="/tamper_guard/prehook/prehook.css">
++<link rel="stylesheet" href="/tamper_guard/static/css/prehook.css">
  <script type="text/javascript" src="/tamper_guard/static/js/main.js"></script>
-+<script type="text/javascript" src="/tamper_guard/prehook/prehook.js"></script>
++<script type="text/javascript" src="/tamper_guard/static/js/prehook.js"></script>

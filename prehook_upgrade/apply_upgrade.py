@@ -211,6 +211,11 @@ def main():
     os.makedirs(ph_static, exist_ok=True)
     for f in ('prehook.js', 'prehook.css'):
         shutil.copyfile(os.path.join(HERE, 'frontend', f), os.path.join(ph_static, f))
+    # 同时复制到宝塔官方 static/ 映射目录，保证 /tamper_guard/static/js/prehook.js 可直接访问
+    for sub, fn in (('js', 'prehook.js'), ('css', 'prehook.css')):
+        sdir = os.path.join(target, 'static', sub)
+        os.makedirs(sdir, exist_ok=True)
+        shutil.copyfile(os.path.join(HERE, 'frontend', fn), os.path.join(sdir, fn))
     print('新增文件已复制到 prehook_kit/、prehook/、prehook_panel_api.py')
 
     # 2. 打 diff（若 git apply 失败则回退内置补丁器）

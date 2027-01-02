@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截升级包）
+# Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改）
 # 仓库: https://github.com/ikkjz/tamper-guard
 #
 # 远程一键安装（推荐 root 执行）：
@@ -25,6 +25,7 @@ TARGET=""
 DATA_DIR="${TG_DATA_DIR:-/www/server/tamper_guard}"
 MODE="full"
 BACKUP_DIR=""
+WITH_DBG=1
 INSTALL_DEPS=1
 BUILD_EBPF=1
 INSTALL_PIP=1
@@ -46,7 +47,7 @@ die()  { printf "${C_RED}[FAIL]${C_RST} %s\n" "$*" >&2; exit 1; }
 
 usage() {
     cat <<'EOF'
-Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截升级包）
+Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截 + MySQL/PostgreSQL 数据库防篡改）
 
 远程一键安装（推荐 root 执行）：
   curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash
@@ -57,10 +58,12 @@ Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截升级包）
 本地克隆后执行：
   sudo bash install.sh
 
-三种模式：
-  （默认 full）      安装或升级防篡改插件 + 集成前置拦截 + 编译 eBPF + 启动服务
-  --prehook-only     只给服务器上已有的 tamper_guard 插件集成前置拦截
-  --rollback-prehook 回滚最近一次前置拦截补丁（恢复 4 个被改原文件并重新自检封存）
+三种主模式：
+  （默认 full）       安装或升级防篡改插件 + 前置拦截 + MySQL/PG 数据库防篡改 + 启动服务
+  --prehook-only      只集成文件【前置拦截】（不动数据库防篡改）
+  --dbg-only          只给服务器上已有的插件集成【数据库防篡改】（跳过前置补丁与 eBPF 编译）
+  --rollback-prehook  回滚最近一次前置拦截补丁（恢复 4 个被改原文件并重新自检封存）
+  --rollback-dbg      回滚最近一次数据库防篡改补丁（恢复 3 个被改文件并重新自检封存）
 
 可选参数：
   --target <目录>         插件安装目录（默认 /www/server/panel/plugin/tamper_guard）
@@ -68,10 +71,11 @@ Tamper Guard 一键安装脚本（含 eBPF / AppArmor 前置拦截升级包）
   --data-dir <目录>       数据与数据库目录（默认 /www/server/tamper_guard）
   --branch <分支或标签>   远程下载的分支/标签/提交（默认 main）
   --repo <owner/repo>     GitHub 仓库（默认 ikkjz/tamper-guard）
-  --backup <备份目录>     配合 --rollback-prehook 指定备份目录
+  --backup <备份目录>     配合回滚参数指定备份目录
+  --no-dbg                全量模式下跳过数据库防篡改集成
   --no-deps               不自动 apt/yum 安装 eBPF 编译依赖
   --no-ebpf               跳过 eBPF 编译（前置拦截将走 AppArmor 或自动回退）
-  --no-pip                不安装 yara/blake3 等可选 Python 加速库
+  --no-pip                不安装 yara/blake3/pymysql 等可选 Python 加速与驱动库
   --baseline              升级后额外执行一次增量基线扫描（默认升级不扫描；首次安装总会建初始基线）
   --restart-panel         安装完成后重启宝塔面板以刷新菜单缓存
   --dry-run               只做环境与补丁预检，不修改任何文件
@@ -90,13 +94,16 @@ while [ $# -gt 0 ]; do
         --no-deps)          INSTALL_DEPS=0; shift ;;
         --no-ebpf)          BUILD_EBPF=0; shift ;;
         --no-pip)           INSTALL_PIP=0; shift ;;
+        --no-dbg)           WITH_DBG=0; shift ;;
         --baseline)         RUN_BASELINE="yes"; shift ;;
         --restart-panel)    RESTART_PANEL=1; shift ;;
         --dry-run)          DRY_RUN=1; shift ;;
         -h|--help)          usage; exit 0 ;;
         full|--full)        MODE="full"; shift ;;
-        prehook-only|--prehook-only) MODE="prehook-only"; shift ;;
+        prehook-only|--prehook-only) MODE="prehook-only"; WITH_DBG=0; shift ;;
+        dbg-only|--dbg-only) MODE="dbg-only"; WITH_DBG=1; BUILD_EBPF=0; INSTALL_DEPS=0; shift ;;
         rollback-prehook|--rollback-prehook) MODE="rollback-prehook"; shift ;;
+        rollback-dbg|--rollback-dbg) MODE="rollback-dbg"; shift ;;
         *) die "未知参数: $1（使用 --help 查看帮助）" ;;
     esac
 done
@@ -169,6 +176,34 @@ if [ "$MODE" = "rollback-prehook" ]; then
     exit 0
 fi
 
+# ---------- 回滚数据库防篡改模式 ----------
+if [ "$MODE" = "rollback-dbg" ]; then
+    [ -d "$TARGET" ] || die "插件目录不存在: $TARGET"
+    DBG_BAK="$BACKUP_DIR"
+    if [ -z "$DBG_BAK" ]; then
+        DBG_BAK="$(ls -dt "$(dirname "$TARGET")"/tamper_guard_dbg_backup_* 2>/dev/null | head -n 1 || true)"
+    fi
+    # 兼容备份目录后缀可能是 .orig 命名（apply_dbg_upgrade.py 备份为 <文件名>.orig）
+    [ -n "$DBG_BAK" ] && [ -d "$DBG_BAK" ] || die "未找到可用的数据库防篡改备份目录（tamper_guard_dbg_backup_*），请用 --backup 指定"
+    # 定位存放备份源码的位置（优先本地源码目录或临时下载）
+    info "使用备份目录回滚数据库防篡改: $DBG_BAK"
+    if [ "$DRY_RUN" -eq 1 ]; then ok "dry-run 完成，未做修改"; exit 0; fi
+    for fn in tamper_guard_main.py tamper_daemon.py index.html; do
+        if [ -f "$DBG_BAK/$fn.orig" ]; then
+            cp -a "$DBG_BAK/$fn.orig" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        elif [ -f "$DBG_BAK/$fn" ]; then
+            cp -a "$DBG_BAK/$fn" "$TARGET/$fn"
+            info "已恢复原文件 $TARGET/$fn"
+        fi
+    done
+    rm -rf "$TARGET/db_guard" "$TARGET/db_guard_panel_api.py" "$TARGET/static/js/dbg.js" "$TARGET/static/css/dbg.css"
+    re_seal_plugin
+    restart_tamper_service || warn "服务重启未完成，请手工检查"
+    ok "数据库防篡改已回滚（SQLite 中 db_guard_* 新表保留不影响原功能）。"
+    exit 0
+fi
+
 # ---------- 检查目标插件是否已存在 / 已打过前置补丁 ----------
 EXISTING=0
 ALREADY_PATCHED=0
@@ -180,8 +215,10 @@ if [ "$EXISTING" -eq 1 ] && grep -q "prehook_panel_api" "$TARGET/tamper_guard_ma
     ALREADY_PATCHED=1
 fi
 
-if [ "$MODE" = "prehook-only" ] && [ "$EXISTING" -eq 0 ]; then
-    die "--prehook-only 模式要求目标目录已安装 tamper_guard（缺少 $TARGET/tg_core.py）"
+if [ "$MODE" = "prehook-only" ] || [ "$MODE" = "dbg-only" ]; then
+    if [ "$EXISTING" -eq 0 ]; then
+        die "$MODE 模式要求目标目录已安装 tamper_guard（缺少 $TARGET/tg_core.py）"
+    fi
 fi
 
 info "目标现状: 已安装插件=$EXISTING, 已集成前置补丁=$ALREADY_PATCHED"
@@ -231,10 +268,13 @@ if [ "$DRY_RUN" -eq 1 ]; then
     info "dry-run：检查内核与编译环境..."
     [ -f /sys/kernel/btf/vmlinux ] && ok "内核 BTF 存在" || warn "内核 BTF 不存在（/sys/kernel/btf/vmlinux），eBPF 编译将跳过"
     if [ "$EXISTING" -eq 1 ]; then
-        if [ "$ALREADY_PATCHED" -eq 0 ]; then
+        if [ "$MODE" != "dbg-only" ] && [ "$ALREADY_PATCHED" -eq 0 ]; then
             "$PY" "$SRC_DIR/prehook_upgrade/apply_upgrade.py" --target "$TARGET" --dry-run
         else
-            ok "目标已集成前置补丁，无需重复打补丁"
+            ok "目标已集成前置补丁（或为仅数据库模式），跳过前置补丁写入"
+        fi
+        if [ "$WITH_DBG" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" ]; then
+            "$PY" "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" --target "$TARGET" --dry-run
         fi
     fi
     ok "dry-run 预检通过，未修改任何文件"
@@ -256,16 +296,20 @@ if [ "$MODE" = "full" ]; then
 fi
 
 # ---------- 2. 集成前置拦截（幂等） ----------
-if [ "$ALREADY_PATCHED" -eq 1 ]; then
+if [ "$MODE" = "dbg-only" ]; then
+    info "仅数据库防篡改模式：跳过前置拦截补丁集成"
+elif [ "$ALREADY_PATCHED" -eq 1 ]; then
     info "已集成前置补丁，仅刷新 prehook_kit / 前端 / API 文件并执行幂等数据库迁移..."
     KIT_DIR="$TARGET/prehook_kit"
-    mkdir -p "$KIT_DIR" "$TARGET/prehook"
+    mkdir -p "$KIT_DIR" "$TARGET/prehook" "$TARGET/static/js" "$TARGET/static/css"
     for sub in db policy backend ebpf; do
         mkdir -p "$KIT_DIR/$sub"
         cp -a "$SRC_DIR/prehook_upgrade/$sub/." "$KIT_DIR/$sub/"
     done
     cp -a "$SRC_DIR/prehook_upgrade/api/panel_api_snippet.py" "$TARGET/prehook_panel_api.py"
     cp -a "$SRC_DIR/prehook_upgrade/frontend/prehook.js" "$SRC_DIR/prehook_upgrade/frontend/prehook.css" "$TARGET/prehook/"
+    cp -a "$SRC_DIR/prehook_upgrade/frontend/prehook.js" "$TARGET/static/js/prehook.js"
+    cp -a "$SRC_DIR/prehook_upgrade/frontend/prehook.css" "$TARGET/static/css/prehook.css"
     TG_DATA_DIR="$DATA_DIR" "$PY" -c "
 import sys, os
 sys.path.insert(0, '$TARGET')
@@ -284,6 +328,19 @@ else
 fi
 
 chmod +x "$TARGET/prehook_kit/ebpf/build.sh" 2>/dev/null || true
+
+# ---------- 2.5 集成数据库防篡改（MySQL / PostgreSQL） ----------
+DBG_OK=0
+if [ "$WITH_DBG" -eq 1 ] && [ -f "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" ]; then
+    echo "--------------------------------------------------------------"
+    info "集成数据库防篡改模块（SQL 透明代理防火墙 + 基线快照自动恢复）..."
+    "$PY" "$SRC_DIR/prehook_upgrade/apply_dbg_upgrade.py" --target "$TARGET"
+    DBG_OK=1
+    if [ "$INSTALL_PIP" -eq 1 ]; then
+        info "安装 MySQL 基线巡检轻量驱动 pymysql（失败不阻断安装）..."
+        "$PY" -m pip install --disable-pip-version-check pymysql >/dev/null 2>&1 || warn "pymysql 自动安装未完成，可在面板「数据库防篡改」页点击「安装MySQL驱动」重试"
+    fi
+fi
 
 # ---------- 3. eBPF 编译（失败自动降级，绝不阻断整体安装） ----------
 EBPF_OK=0
@@ -395,7 +452,10 @@ if [ "$EBPF_OK" -eq 1 ]; then
 else
     echo "  - eBPF 前置拦截: 未启用 BPF LSM（面板会自动选择 AppArmor 或回退事后恢复）"
 fi
+if [ "$DBG_OK" -eq 1 ]; then
+    echo "  - 数据库防篡改:   已集成（MySQL/PG SQL防火墙代理 + 基线快照恢复）"
+fi
 echo "=============================================================="
-echo "  使用入口：宝塔面板 → 软件商店 / 安全 → 服务器防篡改 → 「前置拦截模式」"
+echo "  使用入口：宝塔面板 → 软件商店 / 安全 → 服务器防篡改 → 「前置拦截模式」/「数据库防篡改」"
 echo "  若菜单未出现或样式未刷新，请按 Ctrl + F5 强制刷新浏览器缓存。"
 echo "=============================================================="
