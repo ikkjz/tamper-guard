@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tamper Guard — 在文件落地之前，拒绝篡改</title>
+  <meta name="description" content="Tamper Guard 是面向 Linux 服务器的内核级防篡改系统。基于 eBPF BPF LSM 与 AppArmor 前置拦截非法写入、删除、提权与软链接篡改，保留事后恢复兜底，原生适配宝塔面板。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 顶部导航 -->
+  <header class="nav" id="topNav">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="Tamper Guard 首页">
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M16 3L27 7.2V15.5C27 22.1 22.4 26.9 16 29C9.6 26.9 5 22.1 5 15.5V7.2L16 3Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M10.5 16.2L14.2 19.8L21.8 12.2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Tamper Guard</span>
+      </a>
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
+        <a href="#capabilities">产品能力</a>
+        <a href="#dbguard">数据库防护</a>
+        <a href="#pipeline">判定链路</a>
+        <a href="#architecture">技术架构</a>
+        <a href="#interface">界面预览</a>
+        <a href="#quickstart">快速开始</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-github" href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="#quickstart" class="btn btn-dark btn-sm">立即部署</a>
+        <button class="menu-btn" id="menuBtn" aria-label="打开菜单" aria-expanded="false">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero-content reveal">
+          <a href="#dbguard" class="eyebrow-pill">
+            <span class="dot-live"></span>
+            <span>新版本 · MySQL / PostgreSQL 数据库防篡改上线</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+          <h1 class="hero-title">在文件落地之前，<br><span class="accent-text">拒绝篡改。</span></h1>
+          <p class="hero-sub">同时守护文件系统与数据库。基于 eBPF BPF LSM 在系统调用落地前拦截非法写入；内置 MySQL / PostgreSQL SQL 防火墙代理与行级基线快照恢复，把网页内容与核心数据一并护住。</p>
+          <div class="hero-ctas">
+            <a href="#quickstart" class="btn btn-dark btn-lg">一键部署到服务器</a>
+            <a href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener" class="btn btn-outline btn-lg">Star on GitHub</a>
+          </div>
+          <div class="hero-cmd">
+            <span class="prompt">$</span>
+            <code id="heroCmdText">curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash</code>
+            <button class="copy-btn" data-copy-target="heroCmdText" aria-label="复制安装命令">复制</button>
+          </div>
+        </div>
+
+        <!-- Hero 产品主视觉 -->
+        <div class="hero-stage reveal">
+          <div class="browser-frame hero-browser">
+            <div class="browser-bar">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <div class="browser-url">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                宝塔面板 · 防篡改 · 前置拦截模式
+              </div>
+              <span class="browser-tag">Live</span>
+            </div>
+            <div class="hero-shot-wrap">
+              <img src="assets/ph_board.png" alt="Tamper Guard 前置拦截统计看板" class="hero-shot">
+              <!-- 悬浮内核事件终端 -->
+              <div class="kernel-toast" id="kernelToast" aria-live="polite">
+                <div class="kt-head">
+                  <span class="kt-dot"></span>
+                  <span>ringbuf · lsm/inode_*</span>
+                  <span class="kt-badge">-EPERM</span>
+                </div>
+                <div class="kt-body" id="ktBody"></div>
+              </div>
+            </div>
+          </div>
+          <div class="hero-caption">
+            <span>真实面板界面 · 非概念效果图</span>
+            <span class="sep">·</span>
+            <span>eBPF BPF LSM 同步拒绝</span>
+            <span class="sep">·</span>
+            <span>兼容事后恢复兜底</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 技术栈条 -->
+    <section class="stack-strip">
+      <div class="container stack-inner reveal">
+        <span class="stack-label">构建于成熟内核与工程基础之上</span>
+        <div class="stack-items">
+          <span>eBPF BPF LSM</span>
+          <span>AppArmor</span>
+          <span>BLAKE3</span>
+          <span>YARA</span>
+          <span>MySQL Protocol</span>
+          <span>PostgreSQL Wire</span>
+          <span>SQLite WAL</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Why -->
+    <section class="section why-section">
+      <div class="container">
+        <div class="why-statement reveal">
+          <p class="kicker">为什么需要前置拦截</p>
+          <h2 class="statement-title">事后恢复，意味着篡改已经发生。<br><span class="muted-text">我们把防线推进到系统调用内部。</span></h2>
+          <p class="statement-sub">传统防篡改工具在文件被修改后才发现问题，再花费时间比对哈希、恢复备份。在这段窗口里，Webshell 已经落地、页面已被替换。Tamper Guard 在内核 VFS 权限检查点直接返回 <code>-EPERM</code>，让非法写入从未发生。</p>
+        </div>
+
+        <div class="compare-grid reveal">
+          <div class="compare-card">
+            <div class="compare-top">
+              <span class="mode-tag tag-neutral">传统方式</span>
+              <h3>事后检测 + 恢复</h3>
+            </div>
+            <p class="compare-desc">inotify / 定时扫描发现变更，再回滚文件内容。</p>
+            <ul class="check-list muted-list">
+              <li>存在篡改时间窗口</li>
+              <li>无法阻止删除与目录重命名落地</li>
+              <li>仅作为兜底防线仍然必要</li>
+            </ul>
+            <div class="compare-foot">Tamper Guard 完整保留此模式</div>
+          </div>
+          <div class="compare-card">
+            <div class="compare-top">
+              <span class="mode-tag tag-warn">次选方案</span>
+              <h3>AppArmor 策略拦截</h3>
+            </div>
+            <p class="compare-desc">基于可执行程序 Profile 的强制访问控制（MAC）。</p>
+            <ul class="check-list muted-list">
+              <li>无需自研内核模块，系统原生支持</li>
+              <li>受限于进程 Profile 与粗粒度权限位</li>
+              <li>不支持按 UID / 文件后缀精细判定</li>
+            </ul>
+            <div class="compare-foot">eBPF 不可用时的自动降级方案</div>
+          </div>
+          <div class="compare-card compare-featured">
+            <div class="compare-top">
+              <span class="mode-tag tag-accent">首选方案</span>
+              <h3>eBPF BPF LSM 前置拦截</h3>
+            </div>
+            <p class="compare-desc">挂载内核 LSM 安全钩子，同步裁决每一次敏感操作。</p>
+            <ul class="check-list accent-list">
+              <li>写入落地前同步返回 <code>-EPERM</code></li>
+              <li>完整覆盖 9 类文件系统动作</li>
+              <li>路径、后缀、UID/GID、进程多维白名单</li>
+            </ul>
+            <div class="compare-foot">零自研内核模块 · 崩溃自动卸载</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Capabilities Bento -->
+    <section class="section capabilities-section" id="capabilities">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">核心能力</p>
+          <h2 class="section-title">精细到每一次调用，<br>严格到每一条边界。</h2>
+          <p class="section-sub">既给企业级安全产品的控制力，也保留宝塔面板开箱即用的简单。</p>
+        </div>
+
+        <div class="bento reveal">
+          <!-- 9 类动作 -->
+          <article class="bento-card">
+            <div class="bento-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 3v6c0 4.8-3.4 8.3-8 9-4.6-.7-8-4.2-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>9 类文件动作，独立开关</h3>
+            <p>每一条保护目录都可以脱离全局配置单独定制策略。支持站点目录继承与最长前缀优先匹配。</p>
+            <div class="chip-cloud">
+              <span>创建文件</span><span>修改文件</span><span>删除文件</span>
+              <span>新建文件夹</span><span>删除文件夹</span><span>重命名</span>
+              <span>创建软链接</span><span>修改权限</span><span>修改所有者</span>
+            </div>
+          </article>
+
+          <!-- 临时放行 -->
+          <article class="bento-card">
+            <div class="bento-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+            </div>
+            <h3>临时放行，到期自动关闭</h3>
+            <p>为代码发布、CI 部署开启限时放行窗口。内核侧按单调时钟判定，修改系统时间也无法绕过。</p>
+            <div class="mini-timer">
+              <div class="mt-row">
+                <span class="mt-status"><i></i>发布窗口进行中</span>
+                <code id="demoCountdown">04:59</code>
+              </div>
+              <div class="mt-bar"><div class="mt-bar-fill" id="demoTimerBar"></div></div>
+              <div class="mt-note">备注：v1.4 版本灰度发布 · 到期自动恢复拦截</div>
+            </div>
+          </article>
+
+          <!-- 白名单 -->
+          <article class="bento-card">
+            <div class="bento-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3.2 2.7-5 5.5-5s5 1.8 5.5 5M16 4v6M13 7h6"/></svg>
+            </div>
+            <h3>5 类白名单，通配符匹配</h3>
+            <p>支持进程名、进程绝对路径、用户、用户组、排除目录与单文件白名单，运维工具与备份脚本不受干扰。</p>
+            <div class="wl-tags">
+              <div><span class="wl-k">COMM</span><code>php-fpm*</code></div>
+              <div><span class="wl-k">PATH</span><code>/usr/local/bin/deploy.sh</code></div>
+              <div><span class="wl-k">GROUP</span><code>www-data</code></div>
+            </div>
+          </article>
+
+          <!-- 后缀筛选 -->
+          <article class="bento-card">
+            <div class="bento-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="15" r="3"/></svg>
+            </div>
+            <h3>后缀筛选，只拦关键目标</h3>
+            <p>只对 <code>.php</code>、<code>.html</code>、<code>.conf</code> 等指定后缀触发拦截。重命名操作同时校验源与目标后缀，防止改名绕过。</p>
+            <div class="ext-row"><code>.php</code><code>.html</code><code>.js</code><code>.conf</code><code>.sh</code></div>
+          </article>
+
+          <!-- 防自锁与自愈 -->
+          <article class="bento-card bento-wide">
+            <div class="bento-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            </div>
+            <div class="heal-layout">
+              <div>
+                <h3>异常自愈与自动回退</h3>
+                <p>钩子由常驻守护的子进程持有，不 pin 入内核。拦截进程意外退出时，内核自动卸载钩子，守护立即触发 Webhook 告警并无缝切回事件检测与哈希恢复模式，不留防护真空。</p>
+              </div>
+              <div class="heal-steps">
+                <div class="hs-item"><span class="hs-dot hs-red"></span>loader 异常退出</div>
+                <div class="hs-line"></div>
+                <div class="hs-item"><span class="hs-dot hs-amber"></span>钩子自动卸载 + 告警</div>
+                <div class="hs-line"></div>
+                <div class="hs-item"><span class="hs-dot hs-green"></span>切回事后恢复兜底</div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 五阶段判定链路（交互式） -->
+    <!-- 数据库防篡改专区 -->
+    <section class="section dbguard-section" id="dbguard">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">全新模块 · MySQL / PostgreSQL</p>
+          <h2 class="section-title">数据库里的内容篡改，<br>一样挡在源头。</h2>
+          <p class="section-sub">CMS 页面挂在数据库里？SQL 注入改配置、导 Webshell、清全表？Tamper Guard 提供 SQL 防火墙透明代理 + 行级基线快照恢复的双层防护。</p>
+        </div>
+
+        <div class="db-cards reveal">
+          <div class="db-card">
+            <div class="db-card-tag">第一层 · 事中实时阻断</div>
+            <h3>SQL 防火墙透明协议代理</h3>
+            <p>纯协议级实现（无需改数据库内核）。监听本机回环端口如 <code>127.0.0.1:13306</code>，SQL 在发往 MySQL / PostgreSQL 之前完成分词与规则判定。</p>
+            <ul class="db-list">
+              <li><b>零密码接触</b>：认证握手全程透传，代理不存储任何数据库密码。</li>
+              <li><b>精准拦截且不误杀</b>：真分词器跳过字符串字面量与注释，正文里写“DROP TABLE”不误报，<code>/*!DROP*/</code> 与 <code>PREPARE/EXECUTE</code> 绕过也拦得住。</li>
+              <li><b>原厂协议错误包</b>：直接回 MySQL ERR 1142 或 PG SQLSTATE 42501，客户端收到标准异常，后端数据库<strong>收不到半个字节</strong>。</li>
+              <li><b>防拖库与写马</b>：拦截 <code>INTO OUTFILE</code>、PG <code>COPY ... PROGRAM</code>、<code>pg_read_file</code>、无 WHERE 全表清空、非授权提权 GRANT。</li>
+            </ul>
+          </div>
+          <div class="db-card db-card-accent">
+            <div class="db-card-tag accent">第二层 · 基线快照与自动恢复</div>
+            <h3>行级基线 · 不碰正常新业务</h3>
+            <p>定期比对核心表、数据库账号权限、表结构与触发器指纹，搭配 HMAC 签名快照自动回滚篡改。</p>
+            <ul class="db-list">
+              <li><b>主键白名单保护</b>：只保护指定页面 ID（如首页 ID=1），用户下新订单、发新评论绝不被当成篡改。</li>
+              <li><b>精准恢复篡改行</b>：被改的行按参数化 UPSERT 写回快照原值，被删的行自动补回，<strong>绝不整表清空重建</strong>。</li>
+              <li><b>账号与触发器基线</b>：发现新增超级用户、权限提升、植入恶意触发器立即告警（绝不擅自删号）。</li>
+              <li><b>差量暗链扫描</b>：相对基线新增的 script / iframe / javascript: 挂马特征自动识别，基线原有的代码不误报。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 数据库界面交互展示 -->
+        <div class="db-showcase reveal">
+          <div class="db-sc-tabs">
+            <button class="db-sc-tab active" data-dbshot="dbg_board">防护统计看板</button>
+            <button class="db-sc-tab" data-dbshot="dbg_sources">实例与 SQL 代理</button>
+            <button class="db-sc-tab" data-dbshot="dbg_policies">基线策略与恢复</button>
+            <button class="db-sc-tab" data-dbshot="dbg_sim">攻击矩阵测试</button>
+          </div>
+          <div class="browser-frame db-sc-frame">
+            <div class="browser-bar">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <div class="browser-url">宝塔面板 · 数据库防篡改（真实界面实拍）</div>
+              <span></span>
+            </div>
+            <img src="assets/dbg_board.png" id="dbScImage" alt="数据库防篡改面板界面" style="width:100%">
+          </div>
+          <p class="db-honest-note">边界透明：开启本地代理端口后，走该端口的业务 SQL 享受<strong>事中零窗口阻断</strong>；若业务直连原 3306/5432 端口，SQL 不经过代理，由<strong>定时基线巡检与快照自动恢复兜底</strong>。遇到极端情况改回原端口即可立即绕过代理直连。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section pipeline-section" id="pipeline">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">判定引擎</p>
+          <h2 class="section-title">每一次请求，<br>都经过五步严格审查。</h2>
+          <p class="section-sub">点击下方任意阶段，查看判定规则与真实匹配示例。</p>
+        </div>
+
+        <div class="pipeline-box reveal">
+          <div class="pipeline-tabs" role="tablist" aria-label="判定阶段">
+            <button class="pl-tab active" data-step="0" role="tab" aria-selected="true"><span class="pl-num">01</span>路径匹配</button>
+            <button class="pl-tab" data-step="1" role="tab" aria-selected="false"><span class="pl-num">02</span>后缀过滤</button>
+            <button class="pl-tab" data-step="2" role="tab" aria-selected="false"><span class="pl-num">03</span>白名单校验</button>
+            <button class="pl-tab" data-step="3" role="tab" aria-selected="false"><span class="pl-num">04</span>操作类型校验</button>
+            <button class="pl-tab" data-step="4" role="tab" aria-selected="false"><span class="pl-num">05</span>放行 / 拒绝</button>
+          </div>
+          <div class="pipeline-body">
+            <div class="pl-info">
+              <div class="pl-badge" id="plBadge">STAGE 01</div>
+              <h3 id="plTitle">路径匹配 · 找到最具体的规则</h3>
+              <p id="plDesc">将操作目标绝对路径与保护目录、排除目录逐一比对。单条目录规则优先级高于全局默认配置；多条目录同时命中时，路径前缀更长者优先，其次按优先级权重排序。</p>
+              <ul class="pl-points" id="plPoints">
+                <li>支持符号链接解析后的真实路径比对</li>
+                <li>排除目录优先级最高，命中直接放行</li>
+                <li>目录外请求在内核态提前短路返回，零开销</li>
+              </ul>
+            </div>
+            <div class="pl-demo">
+              <div class="pl-demo-head">
+                <span>policy.judge</span>
+                <span class="pl-verdict" id="plVerdictTag">MATCH</span>
+              </div>
+              <pre class="pl-code" id="plCode"><code>event = {
+  "action": "modify_file",
+  "path": "/www/wwwroot/shop/index.php",
+  "comm": "php-fpm",
+  "uid": 1001
+}
+
+stage_1_path_match(event):
+  protected = "/www/wwwroot/shop"
+  rule_priority = "dir_rule"   # 高于全局
+  → 进入下一阶段: suffix_filter</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 深色技术架构区 -->
+    <section class="section dark-section" id="architecture">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker kicker-dark">底层架构</p>
+          <h2 class="section-title light">内核态同步裁决，<br>用户态异步沉淀。</h2>
+          <p class="section-sub light-sub">同步判定完全在内核 BPF Map 中完成，避免用户态服务读写日志时触发 LSM 造成自死锁；拦截结果通过 Ring Buffer 异步上报，ringbuf 满时依然拒绝非法写入。</p>
+        </div>
+
+        <div class="arch-wrap reveal">
+          <div class="arch-diagram">
+            <svg viewBox="0 0 960 520" class="arch-svg" role="img" aria-label="Tamper Guard 技术架构图">
+              <defs>
+                <linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#10a37f" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#10a37f" stop-opacity="0.05"/>
+                </linearGradient>
+              </defs>
+              <!-- 内核空间框 -->
+              <rect x="24" y="24" width="912" height="236" rx="18" fill="url(#gGreen)" stroke="#1f5c4b" stroke-dasharray="5 5"/>
+              <text x="48" y="60" fill="#5eead4" font-size="13" font-family="monospace" letter-spacing="1.5">KERNEL SPACE · Linux 内核空间</text>
+
+              <!-- 用户态业务进程 -->
+              <rect x="48" y="88" width="196" height="138" rx="12" fill="#161616" stroke="#2c2c2c"/>
+              <text x="66" y="118" fill="#e5e5e5" font-size="15" font-weight="600">业务进程</text>
+              <text x="66" y="145" fill="#8e8e8e" font-size="12">nginx / php-fpm</text>
+              <text x="66" y="166" fill="#8e8e8e" font-size="12">ssh / bash / webshell</text>
+              <text x="66" y="198" fill="#f87171" font-size="12" font-family="monospace">write() → -EPERM</text>
+
+              <!-- BPF LSM 钩子 -->
+              <rect x="314" y="88" width="256" height="138" rx="12" fill="#122922" stroke="#10a37f"/>
+              <text x="332" y="118" fill="#ffffff" font-size="15" font-weight="600">BPF LSM 安全钩子 × 9</text>
+              <text x="332" y="145" fill="#8fd8c5" font-size="12">inode_create / file_open</text>
+              <text x="332" y="166" fill="#8fd8c5" font-size="12">inode_unlink / rename / setattr</text>
+              <text x="332" y="198" fill="#34d399" font-size="12" font-family="monospace">return -EPERM 同步拒绝</text>
+
+              <!-- BPF Maps -->
+              <rect x="636" y="88" width="276" height="138" rx="12" fill="#161616" stroke="#2c2c2c"/>
+              <text x="654" y="118" fill="#e5e5e5" font-size="15" font-weight="600">BPF Maps · 内存策略表</text>
+              <text x="654" y="145" fill="#a3a3a3" font-size="12">LPM_TRIE：保护目录 / 放行目录</text>
+              <text x="654" y="166" fill="#a3a3a3" font-size="12">HASH：UID / GID / PID / COMM</text>
+              <text x="654" y="198" fill="#fbbf24" font-size="12" font-family="monospace">mono_deadline_ns 到期判定</text>
+
+              <!-- 箭头 -->
+              <path d="M244 138 H310" stroke="#f87171" stroke-width="1.8"/>
+              <path d="M304 133 l8 5-8 5" fill="none" stroke="#f87171" stroke-width="1.8"/>
+              <path d="M314 200 H248" stroke="#f87171" stroke-width="1.8"/>
+              <text x="258" y="192" fill="#f87171" font-size="11" font-family="monospace">EPERM</text>
+              <path d="M570 157 H632" stroke="#34d399" stroke-width="1.8"/>
+              <path d="M626 152 l8 5-8 5" fill="none" stroke="#34d399" stroke-width="1.8"/>
+
+              <!-- 用户态框 -->
+              <rect x="24" y="292" width="912" height="204" rx="18" fill="#101010" stroke="#262626"/>
+              <text x="48" y="328" fill="#a3a3a3" font-size="13" font-family="monospace" letter-spacing="1.5">USER SPACE · 用户态守护与面板</text>
+
+              <!-- Ringbuf 连接 -->
+              <path d="M442 226 V276 H166 V350" stroke="#34d399" stroke-width="1.6" fill="none"/>
+              <path d="M161 348 l5 8 5-8" fill="none" stroke="#34d399" stroke-width="1.6"/>
+              <rect x="204" y="264" width="212" height="24" rx="6" fill="#0d0d0d"/>
+              <text x="214" y="280" fill="#8fd8c5" font-size="11" font-family="monospace">BPF Ring Buffer (NDJSON) ↓</text>
+
+              <rect x="48" y="356" width="236" height="114" rx="12" fill="#181818" stroke="#2e2e2e"/>
+              <text x="66" y="386" fill="#ffffff" font-size="14" font-weight="600">loader 钩子持有进程</text>
+              <text x="66" y="412" fill="#a3a3a3" font-size="12">PR_SET_PDEATHSIG 随父退出</text>
+              <text x="66" y="432" fill="#a3a3a3" font-size="12">不 pin，崩溃自动卸载</text>
+              <text x="66" y="454" fill="#34d399" font-size="11" font-family="monospace">PR_SET_PDEATHSIG ✓</text>
+
+              <rect x="356" y="356" width="248" height="114" rx="12" fill="#181818" stroke="#2e2e2e"/>
+              <text x="374" y="386" fill="#ffffff" font-size="14" font-weight="600">tamper_daemon 守护</text>
+              <text x="374" y="412" fill="#a3a3a3" font-size="12">每 2s 策略编译与同步</text>
+              <text x="374" y="432" fill="#a3a3a3" font-size="12">崩溃告警 + 自动回退</text>
+              <text x="374" y="454" fill="#60a5fa" font-size="11" font-family="monospace">Webhook / AppArmor / Audit</text>
+
+              <rect x="676" y="356" width="236" height="114" rx="12" fill="#181818" stroke="#2e2e2e"/>
+              <text x="694" y="386" fill="#ffffff" font-size="14" font-weight="600">SQLite & 宝塔面板</text>
+              <text x="694" y="412" fill="#a3a3a3" font-size="12">增量 3 表，原数据不动</text>
+              <text x="694" y="432" fill="#a3a3a3" font-size="12">看板 / 白名单 / 导出</text>
+              <text x="694" y="454" fill="#34d399" font-size="11" font-family="monospace">20 REST API Methods</text>
+
+              <path d="M284 413 H352" stroke="#737373" stroke-width="1.6"/>
+              <path d="M346 408 l8 5-8 5" fill="none" stroke="#737373" stroke-width="1.6"/>
+              <path d="M604 413 H672" stroke="#737373" stroke-width="1.6"/>
+              <path d="M666 408 l8 5-8 5" fill="none" stroke="#737373" stroke-width="1.6"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="dark-facts reveal">
+          <div class="df-item">
+            <div class="df-num">512B</div>
+            <div class="df-title">严格受控的内核栈预算</div>
+            <p>单结构复用 + noinline 子程序，不依赖 bpf_d_path，兼容较老 LTS 内核 verifier。</p>
+          </div>
+          <div class="df-item">
+            <div class="df-num">0 残留</div>
+            <div class="df-title">不 pin 的钩子生命周期</div>
+            <p>不使用 bpf_link__pin，loader 退出即自动摘除所有钩子，回滚与卸载干干净净。</p>
+          </div>
+          <div class="df-item">
+            <div class="df-num">3 张表</div>
+            <div class="df-title">纯增量数据库迁移</div>
+            <p>只新增规则、白名单、前置日志三张表与统一视图，不破坏原有哈希基线与历史告警。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 界面预览 -->
+    <section class="section interface-section" id="interface">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">面板体验</p>
+          <h2 class="section-title">与你熟悉的宝塔面板，<br>浑然一体。</h2>
+          <p class="section-sub">原生复用现有设计体系与交互组件，不是外挂页面，而是原生功能页。</p>
+        </div>
+
+        <div class="showcase reveal">
+          <div class="showcase-menu" role="tablist" aria-label="界面预览">
+            <button class="sc-item active" data-shot="ph_board" role="tab" aria-selected="true">
+              <span class="sc-title">拦截统计看板</span>
+              <span class="sc-sub">总量、趋势曲线与类型占比</span>
+            </button>
+            <button class="sc-item" data-shot="ph_sim" role="tab" aria-selected="false">
+              <span class="sc-title">模拟攻击测试</span>
+              <span class="sc-sub">一键验证拦截与五阶段链路</span>
+            </button>
+            <button class="sc-item" data-shot="ph_config" role="tab" aria-selected="false">
+              <span class="sc-title">全局与目录规则</span>
+              <span class="sc-sub">9 类动作矩阵与后缀筛选</span>
+            </button>
+            <button class="sc-item" data-shot="ph_whitelist" role="tab" aria-selected="false">
+              <span class="sc-title">白名单管理</span>
+              <span class="sc-sub">进程、用户组、目录与单文件</span>
+            </button>
+            <button class="sc-item" data-shot="ph_windows" role="tab" aria-selected="false">
+              <span class="sc-title">临时放行任务</span>
+              <span class="sc-sub">秒级倒计时与到期自动关闭</span>
+            </button>
+            <button class="sc-item" data-shot="ph_logs" role="tab" aria-selected="false">
+              <span class="sc-title">拦截与恢复日志</span>
+              <span class="sc-sub">双类日志分离、筛选与导出</span>
+            </button>
+          </div>
+          <div class="showcase-stage">
+            <div class="browser-frame">
+              <div class="browser-bar">
+                <div class="browser-dots"><span></span><span></span><span></span></div>
+                <div class="browser-url" id="scUrl">Tamper Guard / 前置拦截模式 / 统计看板</div>
+                <span></span>
+              </div>
+              <div class="sc-img-wrap">
+                <img src="assets/ph_board.png" alt="面板截图预览" id="scImage">
+              </div>
+            </div>
+            <div class="sc-footer">
+              <span id="scCaption">拦截总量、近 7 日趋势与动作类型分布一屏掌握。</span>
+              <a href="https://github.com/ikkjz/tamper-guard/tree/main/prehook_upgrade/frontend" target="_blank" rel="noopener" class="text-link">查看前端源码 →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 快速开始 -->
+    <section class="section quickstart-section" id="quickstart">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="kicker">快速开始</p>
+          <h2 class="section-title">一行命令，完成部署。</h2>
+          <p class="section-sub">自动识别宝塔 Python 环境、打补丁、迁移数据库、编译 eBPF 并重新封存自检。</p>
+        </div>
+
+        <div class="qs-wrap reveal">
+          <div class="code-window">
+            <div class="cw-tabs" role="tablist" aria-label="安装方式">
+              <button class="cw-tab active" data-code="install" role="tab" aria-selected="true">一键安装（推荐）</button>
+              <button class="cw-tab" data-code="manual" role="tab" aria-selected="false">源码手动集成</button>
+              <button class="cw-tab" data-code="dbguard" role="tab" aria-selected="false">数据库防篡改</button>
+              <button class="cw-tab" data-code="rollback" role="tab" aria-selected="false">回滚与卸载</button>
+              <button class="cw-copy" id="cwCopyBtn">复制代码</button>
+            </div>
+            <pre class="cw-pre"><code id="codeBlock"></code></pre>
+          </div>
+
+          <div class="qs-notes">
+            <div class="qs-note-item">
+              <div class="qn-icon">✓</div>
+              <div>
+                <h4>环境自动检测，不支持也能装</h4>
+                <p>内核不支持 BPF LSM 时自动检测 AppArmor；两者皆不可用时自动回退原有事件监听 + 哈希恢复模式，面板横幅明确提示原因。</p>
+              </div>
+            </div>
+            <div class="qs-note-item">
+              <div class="qn-icon">✓</div>
+              <div>
+                <h4>严格保护现有基线与自检</h4>
+                <p>先打前置补丁再执行 self-seal 自检封存，避免补丁被误判为篡改。升级模式不触碰已有数据库记录与 config.json。</p>
+              </div>
+            </div>
+            <div class="qs-note-item">
+              <div class="qn-icon">!</div>
+              <div>
+                <h4>Ubuntu 内核 LSM 参数提示</h4>
+                <p>部分 Ubuntu 22.04 原厂内核默认启动参数 <code>lsm=</code> 未包含 <code>bpf</code>。可在 <code>/etc/default/grub</code> 的 <code>GRUB_CMDLINE_LINUX</code> 中追加 <code>lsm=landlock,lockdown,yama,integrity,apparmor,bpf</code> 并执行 <code>update-grub</code> 后择机重启。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section faq-section" id="faq">
+      <div class="container faq-grid">
+        <div class="faq-left reveal">
+          <p class="kicker">常见问题</p>
+          <h2 class="section-title">边界清晰，<br>才能用得放心。</h2>
+          <p class="section-sub">关于防护范围、兼容性与回滚的常见疑问。</p>
+          <a href="https://github.com/ikkjz/tamper-guard#readme" target="_blank" rel="noopener" class="btn btn-outline">阅读完整文档</a>
+        </div>
+        <div class="faq-list reveal">
+          <div class="faq-item open">
+            <button class="faq-q" aria-expanded="true">Tamper Guard 和 WAF 有什么区别？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>WAF 负责拦截 HTTP 请求入口的攻击（如 SQL 注入、恶意上传请求）；Tamper Guard 负责文件系统层面的非法修改（如 Webshell 写入后落地、网页文件被篡改、配置被删除）。两者互补，不互相替代。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">MySQL / PostgreSQL 里的网页内容和配置被篡改，能防吗？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>现在可以防！提供双层能力：① SQL 防火墙透明代理监听本地端口（如 127.0.0.1:13306），在 SQL 到达数据库前同步拦截写 Webshell、无 WHERE 清空全表、删表、改权限等危险语句；② 行级基线快照巡检定时比对指定表/指定主键行，被篡改的行按签名快照自动恢复。业务连接需把数据库端口改为代理端口才会经过事中拦截；直连原端口的连接由巡检恢复兜底。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">SQL 代理会不会保存数据库密码，或者出故障锁死业务？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>代理不接触也不保存密码——认证握手全程透传给真实 MySQL/PostgreSQL，密码只在你添加到面板实例时经本机机器密钥加密保存于巡检配置中。代理只监听本机回环 127.0.0.1 不暴露公网；若极端情况下业务异常，把网站数据库连接端口改回 3306/5432 即可立即绕过代理直连，不会丢失任何业务数据。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">如果前置拦截服务崩溃或服务器重启，网站会被锁死吗？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>不会。BPF 钩子不 pin 入内核，loader 进程退出钩子即刻自动卸载，内核恢复正常读写。同时守护进程持有 loader（并设置 PDEATHSIG），一旦检测到异常退出会立即触发 Webhook 告警并自动切回原事后恢复模式。守护与面板自身的 PID 也会自动加入豁免防自锁。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">我的内核不支持 eBPF 怎么办？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>程序启动时会执行静态检查与 <code>loader check</code> 真加载自检。若内核未开启 <code>CONFIG_BPF_LSM</code> 或启动参数未启用 <code>bpf</code>，系统会按优先级自动尝试 AppArmor 后端；AppArmor 也不可用时，自动禁用前置拦截并回退原有模式，面板会明确展示提示。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">代码发布和自动备份会被拦截吗？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>不会。你可以将发布脚本路径、rsync/CI 进程名、部署用户加入白名单；也可以为目录创建「临时放行任务」，设置 10 分钟或 1 小时并填写备注，时间一到内核侧按单调时钟自动恢复拦截，不怕忘记关。</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" aria-expanded="false">如何干净卸载或回滚？<span class="faq-plus"></span></button>
+            <div class="faq-a"><p>运行 <code>install.sh --rollback-prehook</code> 即可从备份目录恢复被改动的 4 个原文件，自动重新执行 self-seal 并重启守护。前置拦截新增的表为独立新表，不影响原有基线和历史告警。</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="final-cta">
+      <div class="container reveal">
+        <h2 class="cta-title">把篡改窗口，归零。</h2>
+        <p class="cta-sub">开源、透明、可审计。立即在你的 Linux 服务器上启用前置拦截。</p>
+        <div class="hero-ctas center">
+          <a href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener" class="btn btn-dark btn-lg">前往 GitHub 仓库</a>
+          <button class="btn btn-outline btn-lg" data-copy-cmd="curl -fsSL https://raw.githubusercontent.com/ikkjz/tamper-guard/main/install.sh | sudo bash">复制安装命令</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#top" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16 3L27 7.2V15.5C27 22.1 22.4 26.9 16 29C9.6 26.9 5 22.1 5 15.5V7.2L16 3Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+              <path d="M10.5 16.2L14.2 19.8L21.8 12.2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Tamper Guard</span>
+          </a>
+          <p>内核级文件系统防篡改系统。<br>eBPF 前置拦截 · AppArmor 次选 · 哈希恢复兜底。</p>
+        </div>
+        <div class="footer-col">
+          <h5>产品</h5>
+          <a href="#capabilities">核心能力</a>
+          <a href="#pipeline">判定链路</a>
+          <a href="#architecture">技术架构</a>
+          <a href="#interface">界面预览</a>
+        </div>
+        <div class="footer-col">
+          <h5>开发者</h5>
+          <a href="https://github.com/ikkjz/tamper-guard" target="_blank" rel="noopener">GitHub 仓库</a>
+          <a href="https://github.com/ikkjz/tamper-guard/blob/main/prehook_upgrade/api/API.md" target="_blank" rel="noopener">API 接口文档</a>
+          <a href="https://github.com/ikkjz/tamper-guard/blob/main/prehook_upgrade/README.md" target="_blank" rel="noopener">集成与验收指南</a>
+          <a href="https://github.com/ikkjz/tamper-guard/blob/main/install.sh" target="_blank" rel="noopener">一键安装脚本</a>
+        </div>
+        <div class="footer-col">
+          <h5>资源</h5>
+          <a href="#quickstart">快速开始</a>
+          <a href="#faq">边界与 FAQ</a>
+          <a href="https://github.com/ikkjz/tamper-guard/issues" target="_blank" rel="noopener">提交 Issue</a>
+          <a href="https://github.com/ikkjz/tamper-guard/releases" target="_blank" rel="noopener">版本发布</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2027 Tamper Guard. 专注 Linux 服务器文件安全。</span>
+        <span>适用环境：Linux · 宝塔面板 · Python 3.7+</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
