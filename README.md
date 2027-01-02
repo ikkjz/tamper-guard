@@ -13,6 +13,7 @@
 [![MySQL / PostgreSQL](https://img.shields.io/badge/database-MySQL%20%2F%20PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)](#dbguard)
 [![Mail Alert](https://img.shields.io/badge/alert-SMTP%20Mail-2563eb?style=flat-square&logo=gmail&logoColor=white)](#mail)
 [![Online Center](https://img.shields.io/badge/online-GitHub%20Patch%20%2F%20Update-7c3aed?style=flat-square&logo=githubactions&logoColor=white)](#online)
+[![Website](https://img.shields.io/badge/website-tamperguard.ikkjz.com-111827?style=flat-square&logo=cloudflare&logoColor=white)](https://tamperguard.ikkjz.com/)
 [![Tests](https://img.shields.io/badge/tests-67%20passed-brightgreen?style=flat-square&logo=pytest&logoColor=white)](prehook_upgrade/tests/)
 
 [功能特性](#features) · [数据库防护](#dbguard) · [邮件提醒](#mail) · [在线更新与补丁](#online) · [架构原理](#architecture) · [快速安装](#quickstart) · [效果预览](#screenshots) · [前置拦截手册](prehook_upgrade/README.md) · [补丁开发文档](docs/patch-development.md)
@@ -207,7 +208,7 @@ python3 /www/server/panel/plugin/tamper_guard/tg_ctl.py update privacy --accept
 > [!TIP]
 > **离线使用完全不受影响**：在线中心只读访问 GitHub，可随时在面板关闭「启用在线功能」；即使不装在线模块，前置拦截、数据库防篡改与邮件提醒照常运行。GitHub Token 使用本机机器密钥 Encrypt-then-MAC 加密存 `online_token_enc`（随 `config.json` 受 HMAC 签名保护），接口只返回 `has_token`，绝不回传明文或密文。
 >
-> **想自己写补丁？** 见 [补丁开发文档](docs/patch-development.md)（[在线阅读版](https://ikkjz.github.io/tamper-guard/developers.html)）：包含路径白名单、unified diff 格式规范、生成与预检命令、面板 API 契约、集成级补丁规范与错误排查表。
+> **想自己写补丁？** 见 [补丁开发文档](docs/patch-development.md)（[在线阅读版](https://tamperguard.ikkjz.com/developers.html)）：包含路径白名单、unified diff 格式规范、生成与预检命令、面板 API 契约、集成级补丁规范与错误排查表。
 
 <a id="architecture"></a>
 
